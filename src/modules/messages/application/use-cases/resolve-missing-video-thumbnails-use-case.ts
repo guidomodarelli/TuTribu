@@ -49,16 +49,17 @@ const THUMBNAIL_BACKFILL_LOG_MESSAGE = {
 
 /**
  * Whether a media item is an external video that still needs an oEmbed-resolved
- * thumbnail (not YouTube, which is derived deterministically, and not already
+ * thumbnail (excluding YouTube, MP4, and videos already
  * carrying a persisted thumbnail).
  *
  * @param mediaItem - A single media attachment from a round message.
- * @returns Whether the item is a thumbnail-less non-YouTube video.
+ * @returns Whether the item is a video that needs an oEmbed thumbnail.
  */
 function isVideoNeedingThumbnail(mediaItem: MessageMediaResult): boolean {
   return (
     mediaItem.kind === MESSAGE_MEDIA_KIND.video &&
     mediaItem.provider !== VIDEO_PROVIDER.youtube &&
+    mediaItem.provider !== VIDEO_PROVIDER.mp4 &&
     !mediaItem.thumbnailUrl &&
     !mediaItem.thumbnailResolved
   );
@@ -84,7 +85,7 @@ export function selectMessageIdsNeedingVideoThumbnail(
  * that do not have one yet.
  *
  * The candidate query already excludes videos resolved deterministically
- * (YouTube) and those that were attempted before, so a video without an
+ * (YouTube), direct MP4 files and those that were attempted before, so a video without an
  * available thumbnail is not re-fetched on every render. Each attempt is
  * persisted (even when no thumbnail is found) to record that it ran.
  *

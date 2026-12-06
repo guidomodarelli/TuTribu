@@ -53,7 +53,7 @@ const UPDATE_MESSAGE_ROUTE_RESPONSE = {
   invalidPollMessage:
     "Revisa la pregunta y las opciones de la encuesta antes de guardar.",
   invalidVideoMessage:
-    "El link del video no es valido. Probá con YouTube, Vimeo, Wistia o Loom.",
+    "El link del video no es valido. Probá con YouTube, Vimeo, Wistia, Loom o un MP4 directo por HTTPS.",
   notFoundMessage: "No pudimos encontrar el mensaje.",
   pollHasVotesMessage:
     "No podes editar una encuesta que ya recibió votos.",

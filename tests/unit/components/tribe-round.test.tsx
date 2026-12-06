@@ -8375,7 +8375,7 @@ describe("TribeRound", () => {
 
     expect(
       screen.getByText(
-        "No pudimos reconocer este link. Probá con YouTube, Vimeo, Wistia o Loom."
+        "No pudimos reconocer este link. Probá con YouTube, Vimeo, Wistia, Loom o un MP4 directo por HTTPS."
       )
     ).toBeInTheDocument();
     expect(global.fetch).not.toHaveBeenCalled();

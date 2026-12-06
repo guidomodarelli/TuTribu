@@ -113,6 +113,41 @@ describe("TribeCoursesView", () => {
     expect(screen.queryByRole("link", { name: /Gestionar/ })).toBeNull();
   });
 
+  it.each([
+    { captionsUrl: null, label: "without a captions file" },
+    { captionsUrl: "https://media.example.com/lesson-es.vtt", label: "with a captions file" },
+  ])("shows native MP4 controls $label", async ({ captionsUrl }) => {
+    const course = buildCourse();
+    const lesson = course.modules[0].lessons[0];
+    const sourceUrl = "https://media.example.com/lesson.mp4?quality=720";
+    const videoUrl = captionsUrl
+      ? `${sourceUrl}#captions=${encodeURIComponent(captionsUrl)}`
+      : sourceUrl;
+    lesson.externalVideoId = videoUrl;
+    lesson.videoProvider = "mp4";
+
+    render(
+      <TribeCoursesView
+        course={course}
+        selectedLessonId={lesson.id}
+        tribeSlug={TRIBE_SLUG}
+        viewerPermissions={{ canManageCourses: false }}
+      />
+    );
+
+    const video = screen.getByLabelText(lesson.title, { selector: "video" });
+    expect(video).toHaveAttribute("src", videoUrl);
+    expect(video).toHaveAttribute("controls");
+    expect(video).toHaveAttribute("preload", "none");
+    if (captionsUrl) {
+      expect(video.querySelector('track[kind="captions"]')).toHaveAttribute("src", captionsUrl);
+      expect(video).toHaveAttribute("crossorigin", "anonymous");
+    } else {
+      expect(video).not.toHaveAttribute("crossorigin");
+    }
+    await screen.findByText(LESSON_COMMENTS_EMPTY_STATE);
+  });
+
   it("keeps lesson links shareable while selecting them client-side without navigating", async () => {
     const user = userEvent.setup();
     const pushStateSpy = vi.spyOn(window.history, "pushState");

@@ -81,7 +81,7 @@ const TRIBE_STORY_MANAGEMENT_COPY = {
   invalidImageUrl:
     "Ingresá una URL de imagen válida que empiece con http:// o https://",
   invalidVideoUrl:
-    "Ingresá un link de video de YouTube, Vimeo, Wistia o Loom.",
+    "Ingresá un link de video de YouTube, Vimeo, Wistia, Loom o un MP4 directo por HTTPS.",
   invalidWebsiteUrl:
     "Ingresá una URL válida que empiece con http:// o https://",
   legendOf: "de",

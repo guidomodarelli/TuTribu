@@ -4,6 +4,10 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 ## [Unreleased]
 
+### Added
+
+- Podés pegar un enlace directo a un archivo MP4 por HTTPS para reproducirlo en lecciones, publicaciones del Fogón, la historia de la tribu y grabaciones de eventos.
+
 ### Changed
 
 - Los botones, casillas y listas de la app vuelven a funcionar con el mismo motor que antes de la 1.10.0. Las páginas descargan un poco más de código (unos 31 KB), a cambio de que los controles respondan de forma confiable.

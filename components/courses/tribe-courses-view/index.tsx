@@ -33,11 +33,8 @@ import type {
   LessonWithViewerStateResult,
 } from "@/src/modules/courses/application/results/course-results";
 import { getCourseProgressPercent } from "@/src/modules/courses/application/course-progress";
-import {
-  PLAYER_IFRAME_ALLOW,
-  PLAYER_IFRAME_SANDBOX,
-  buildPlayerEmbedSource,
-} from "@/src/modules/shared/application/video/build-player-embed-source";
+import { ExternalVideoPlayer } from "@/components/media/external-video-player";
+import { buildPlayerEmbedSource } from "@/src/modules/shared/application/video/build-player-embed-source";
 import styles from "./styles.module.scss";
 
 const COURSE_QUERY_PARAM = "curso";
@@ -777,12 +774,10 @@ function ActiveLesson({
   return (
     <>
       <div className={styles.TribeCoursesView__playerFrame}>
-        <iframe
-          allow={PLAYER_IFRAME_ALLOW}
-          sandbox={PLAYER_IFRAME_SANDBOX}
-          allowFullScreen
+        <ExternalVideoPlayer
           className={styles.TribeCoursesView__playerIframe}
-          src={buildPlayerEmbedSource(
+          provider={activeLesson.videoProvider}
+          sourceUrl={buildPlayerEmbedSource(
             activeLesson.videoProvider,
             activeLesson.externalVideoId
           )}

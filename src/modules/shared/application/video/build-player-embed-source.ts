@@ -70,17 +70,19 @@ function buildVimeoEmbedSource(externalId: string): string {
 }
 
 /**
- * Builds an iframe player source URL for a supported external video provider.
+ * Builds the source URL for an external video player or an HTTPS MP4 file.
  *
  * @param provider - Supported video provider associated with the external ID.
  * @param externalId - Provider-specific video identifier already validated by the domain parser.
- * @returns Embed URL for the provider, or an empty string when the provider is unknown.
+ * @returns Playback URL for the provider, or an empty string when the provider is unknown.
  */
 export function buildPlayerEmbedSource(
   provider: VideoProvider,
   externalId: string
 ): string {
   switch (provider) {
+    case VIDEO_PROVIDER.mp4:
+      return externalId;
     case VIDEO_PROVIDER.vimeo:
       return buildVimeoEmbedSource(externalId);
     case VIDEO_PROVIDER.wistia:

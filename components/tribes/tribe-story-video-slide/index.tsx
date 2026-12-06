@@ -4,11 +4,8 @@ import { useRef, useState } from "react";
 import { PlayIcon } from "lucide-react";
 import Image from "next/image";
 
-import {
-  PLAYER_IFRAME_ALLOW,
-  PLAYER_IFRAME_SANDBOX,
-  buildPlayerEmbedSource,
-} from "@/src/modules/shared/application/video/build-player-embed-source";
+import { ExternalVideoPlayer } from "@/components/media/external-video-player";
+import { buildPlayerEmbedSource } from "@/src/modules/shared/application/video/build-player-embed-source";
 import { buildVideoThumbnailSource } from "@/src/modules/shared/application/video/build-video-thumbnail-source";
 import type { VideoProvider } from "@/src/modules/shared/domain/value-objects/video-provider";
 import styles from "./styles.module.scss";
@@ -57,7 +54,7 @@ export function TribeStoryVideoSlide({
 
   // The play button unmounts when the player appears; hand focus to the
   // player so keyboard users keep their place instead of landing on <body>.
-  const focusPlayerOnMount = (player: HTMLIFrameElement | null) => {
+  const focusPlayerOnMount = (player: HTMLIFrameElement | HTMLVideoElement | null) => {
     if (player && shouldFocusPlayerRef.current) {
       shouldFocusPlayerRef.current = false;
       player.focus();
@@ -66,13 +63,11 @@ export function TribeStoryVideoSlide({
 
   if (isPlaying) {
     return (
-      <iframe
-        allow={PLAYER_IFRAME_ALLOW}
-        sandbox={PLAYER_IFRAME_SANDBOX}
-        allowFullScreen
+      <ExternalVideoPlayer
         className={styles.TribeStoryVideoSlide__video}
+        provider={videoProvider}
         ref={focusPlayerOnMount}
-        src={buildPlayerEmbedSource(videoProvider, externalVideoId)}
+        sourceUrl={buildPlayerEmbedSource(videoProvider, externalVideoId)}
         title={title}
       />
     );

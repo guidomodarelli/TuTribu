@@ -33,7 +33,7 @@ const STORY_ROUTE_RESPONSE = {
   invalidImageUrlMessage:
     "Ingresá una URL de imagen válida que empiece con http:// o https://",
   invalidVideoUrlMessage:
-    "Ingresá un link de video de YouTube, Vimeo, Wistia o Loom.",
+    "Ingresá un link de video de YouTube, Vimeo, Wistia, Loom o un MP4 directo por HTTPS.",
   invalidWebsiteUrlMessage:
     "Ingresá una URL de sitio web válida que empiece con http:// o https://",
   missingContentMessage: "Escribí la historia antes de guardar.",

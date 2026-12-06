@@ -62,7 +62,7 @@ export const TRIBE_EVENT_ROUTE_RESPONSE = {
   invalidOccurrenceMessage: "Elegí una fecha válida del evento.",
   invalidProposalMessage: "Completá el título, la fecha y una duración válida de la propuesta.",
   invalidReactionMessage: "Elegí una reacción válida.",
-  invalidRecordingMessage: "Pegá un link de YouTube, Vimeo, Wistia o Loom para la grabación.",
+  invalidRecordingMessage: "Pegá un link de YouTube, Vimeo, Wistia, Loom o un MP4 directo por HTTPS para la grabación.",
   invalidRecurrenceMessage:
     "Elegí una repetición válida y una fecha de fin posterior al inicio.",
   invalidReviewNoteMessage: `La nota puede tener hasta ${TRIBE_EVENT_PROPOSAL_LIMIT.reviewNoteMaxLength} caracteres.`,

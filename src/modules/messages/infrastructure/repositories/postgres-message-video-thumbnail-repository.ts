@@ -56,7 +56,7 @@ export class PostgresMessageVideoThumbnailRepository
 
   /**
    * Lists attached videos pending a thumbnail resolution attempt for the given
-   * messages, excluding YouTube (resolved deterministically in the app). A video
+   * messages, excluding YouTube and MP4, which do not use oEmbed. A video
    * whose previous attempt found no thumbnail is included again once the retry
    * cooldown has elapsed and it has not become terminal.
    *
@@ -80,7 +80,7 @@ export class PostgresMessageVideoThumbnailRepository
         where message_videos.message_id = any(${sql.param(query.messageIds)}::uuid[])
           and message_videos.thumbnail_url is null
           and message_videos.thumbnail_resolved_at is null
-          and message_videos.external_video_provider <> ${VIDEO_PROVIDER.youtube}
+          and message_videos.external_video_provider not in (${VIDEO_PROVIDER.youtube}, ${VIDEO_PROVIDER.mp4})
           and (
             message_videos.thumbnail_last_attempt_at is null
             or message_videos.thumbnail_last_attempt_at

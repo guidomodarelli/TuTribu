@@ -8,6 +8,9 @@ const VIMEO_HASH_PATTERN = /^[a-zA-Z0-9]+$/;
 const WISTIA_ID_PATTERN = /^[a-z0-9]{10,}$/i;
 const LOOM_ID_PATTERN = /^[a-f0-9]{32}$/i;
 const YOUTUBE_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
+const MP4_PATH_PATTERN = /\.mp4$/i;
+const MAX_DIRECT_VIDEO_URL_LENGTH = 2048;
+const HTTPS_PROTOCOL = "https:";
 
 const VIMEO_ID_HASH_SEPARATOR = ":";
 const VIMEO_HASH_QUERY_PARAM = "h";
@@ -168,6 +171,18 @@ function extractYoutube(url: URL): string | null {
   return null;
 }
 
+function parseDirectMp4(url: URL): ParsedExternalVideo | null {
+  const isSupportedDirectUrl =
+    url.protocol === HTTPS_PROTOCOL &&
+    !url.username &&
+    !url.password &&
+    url.href.length <= MAX_DIRECT_VIDEO_URL_LENGTH;
+
+  return isSupportedDirectUrl
+    ? { externalId: url.href, provider: VIDEO_PROVIDER.mp4 }
+    : null;
+}
+
 function detectAndExtract(url: URL): ParsedExternalVideo | null {
   const hostname = url.hostname;
 
@@ -213,7 +228,9 @@ export function parseExternalVideoUrl(rawInput: string): ParsedExternalVideo {
     throw new InvalidVideoUrlError(rawInput);
   }
 
-  const parsed = detectAndExtract(url);
+  const parsed = MP4_PATH_PATTERN.test(url.pathname)
+    ? parseDirectMp4(url)
+    : detectAndExtract(url);
   if (!parsed) {
     throw new InvalidVideoUrlError(rawInput);
   }

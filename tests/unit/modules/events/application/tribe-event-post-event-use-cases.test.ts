@@ -165,10 +165,37 @@ describe("saveTribeEventPostEvent", () => {
       saveTribeEventPostEvent(dependencies)({
         ...occurrenceQuery,
         materials: [],
-        recordingUrl: "https://example.com/video.mp4",
+        recordingUrl: "https://example.com/watch",
       })
     ).resolves.toEqual({ status: "invalid_recording_url" });
     expect(dependencies.tribeEventPostEventRepository.saveResources).not.toHaveBeenCalled();
+  });
+
+  it("saves an MP4 recording URL longer than the limit for provider IDs", async () => {
+    const dependencies = buildDependencies(AFTER_END, null);
+    const recordingUrl =
+      `https://media.example.com/recording.mp4?reference=${"a".repeat(TRIBE_EVENT_POST_EVENT_LIMIT.recordingExternalIdMaxLength)}`;
+    vi.mocked(dependencies.tribeEventPostEventRepository.saveResources).mockResolvedValue({
+      resources: buildResources(),
+      status: "post_event_saved",
+    });
+
+    const result = await saveTribeEventPostEvent(dependencies)({
+      ...occurrenceQuery,
+      materials: [],
+      recordingUrl,
+    });
+
+    expect(result.status).toBe("post_event_saved");
+    expect(dependencies.tribeEventPostEventRepository.saveResources).toHaveBeenCalledWith({
+      ...occurrenceQuery,
+      materials: [],
+      recording: {
+        externalVideoId: recordingUrl,
+        provider: "mp4",
+        sourceUrl: recordingUrl,
+      },
+    });
   });
 
   it.each([
