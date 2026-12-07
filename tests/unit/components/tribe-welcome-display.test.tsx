@@ -16,6 +16,7 @@ vi.mock("@golfo/ui", async () => ({
 }));
 
 const fetchMock = vi.fn();
+const WELCOME_LINK_ID = "11111111-1111-4111-8111-111111111111";
 
 function buildWelcome() {
   return {
@@ -23,7 +24,7 @@ function buildWelcome() {
       {
         badgeLabel: "Soporte",
         description: null,
-        id: "11111111-1111-4111-8111-111111111111",
+        id: WELCOME_LINK_ID,
         isActive: true,
         label: "Soporte",
         message: null,
@@ -47,10 +48,9 @@ describe("TribeWelcomeDisplay", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     global.fetch = fetchMock;
-    fetchMock.mockResolvedValue({
-      json: vi.fn(async () => ({})),
-      ok: true,
-    });
+    fetchMock.mockImplementation(async () => Response.json({
+      result: { data: { message: "Elección registrada.", welcomeLinkId: WELCOME_LINK_ID } },
+    }));
   });
 
   it("renders plain anchors and does not record selections when tribeSlug is omitted", async () => {
@@ -96,11 +96,9 @@ describe("TribeWelcomeDisplay", () => {
 
     expect(openMock).toHaveBeenCalledWith("about:blank", "_blank");
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/tribes/matematica-pro/welcome/selections",
+      "/api/trpc/welcome.selectLink",
       expect.objectContaining({
-        body: JSON.stringify({
-          welcomeLinkId: "11111111-1111-4111-8111-111111111111",
-        }),
+        body: JSON.stringify({ tribeSlug: "matematica-pro", welcomeLinkId: WELCOME_LINK_ID }),
         method: "POST",
       })
     );
@@ -116,7 +114,10 @@ describe("TribeWelcomeDisplay", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("shows an error toast and closes the destination window when the selection POST fails", async () => {
+  it.each([
+    { succeeds: false, message: "Algo falló" },
+    { succeeds: true, message: "No pudimos confirmar tu elección. Probá de nuevo." },
+  ])("keeps the destination closed if there is no confirmed selection ($succeeds)", async ({ succeeds, message }) => {
     const user = userEvent.setup();
     const openedWindow = {
       close: vi.fn(),
@@ -131,10 +132,13 @@ describe("TribeWelcomeDisplay", () => {
       configurable: true,
       value: openMock,
     });
-    fetchMock.mockResolvedValueOnce({
-      json: vi.fn(async () => ({ message: "Algo falló" })),
-      ok: false,
-    });
+    fetchMock.mockResolvedValueOnce(
+      succeeds
+        ? Response.json({ result: { data: {} } })
+        : Response.json({
+          error: { code: -32600, message, data: { code: "BAD_REQUEST", httpStatus: 400 } },
+        }, { status: 400 })
+    );
 
     render(
       <TribeWelcomeDisplay
@@ -146,7 +150,7 @@ describe("TribeWelcomeDisplay", () => {
     await user.click(screen.getByRole("button", { name: /Soporte/ }));
 
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith("Algo falló");
+      expect(toast.error).toHaveBeenCalledWith(message);
     });
     expect(openedWindow.close).toHaveBeenCalled();
     expect(openedWindow.location.href).toBe("about:blank");

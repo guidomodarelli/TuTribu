@@ -54,6 +54,7 @@ function setupRpc({ courses, notifications, subscriptions, tribes, ...context }:
     tribes: {
       createTribeInvitation: async () => ({ status: "forbidden" as const }),
       revokeTribeInvitation: async () => ({ status: "forbidden" as const }),
+      recordTribeWelcomeSelection: async () => ({ status: "forbidden" as const }),
       updateTribeInvitationReferralMetadata: async () => ({ status: "forbidden" as const }),
       updateTribeInvitationSubscriptionAssociation: async () => ({ status: "forbidden" as const }),
       ...tribes,
@@ -572,6 +573,37 @@ describe("free membership entry RPC", () => {
       { name: "FreeEntryUpdateError", code: "forbidden" },
     ]));
     expect(revalidateStoryAbout).not.toHaveBeenCalled();
+  });
+});
+
+describe("welcome link selection RPC", () => {
+  const input = { tribeSlug: "matematica-pro", welcomeLinkId: "11111111-1111-4111-8111-111111111111" };
+
+  it("confirms which welcome resource was recorded", async () => {
+    const recordTribeWelcomeSelection = vi.fn<TrpcRequestContext["tribes"]["recordTribeWelcomeSelection"]>(
+      async () => ({ status: "recorded" })
+    );
+    const { client } = setupRpc({ tribes: { recordTribeWelcomeSelection } });
+
+    await expect(client.welcome.selectLink.mutate(input)).resolves.toEqual({
+      message: "Elección registrada.",
+      welcomeLinkId: input.welcomeLinkId,
+    });
+    expect(recordTribeWelcomeSelection).toHaveBeenCalledExactlyOnceWith(input);
+  });
+
+  it("returns a rejection and retains the reason when a resource was removed", async () => {
+    const { client, observeFailure } = setupRpc({
+      tribes: { recordTribeWelcomeSelection: async () => ({ status: "invalid_link" }) },
+    });
+
+    await expect(client.welcome.selectLink.mutate(input)).rejects.toMatchObject({
+      data: { code: "NOT_FOUND", httpStatus: 404 },
+      message: "Ese botón ya no está disponible. Pedile al líder que lo revise.",
+    });
+    expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
+      { name: "WelcomeSelectionError", code: "invalid_link" },
+    ]));
   });
 });
 
