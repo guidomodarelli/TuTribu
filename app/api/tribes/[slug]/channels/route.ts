@@ -1,8 +1,10 @@
 import { channelSaveResponseSchema } from "@/src/modules/messages/application/results/tribe-channel-public-dto-schemas";
+import { TRIBE_CHANNEL_MUTATION_STATUS } from "@/src/modules/messages/constants/message-round";
 import {
-  TRIBE_CHANNEL_MUTATION_STATUS,
-  TRIBE_CHANNEL_NAME,
-} from "@/src/modules/messages/constants/message-round";
+  TRIBE_CHANNEL_MUTATION_MESSAGE,
+  TRIBE_NOT_FOUND_FOR_CHANNEL_CREATION_MESSAGE,
+  TRIBE_CHANNEL_UNAUTHORIZED_MESSAGE,
+} from "@/src/modules/messages/constants/tribe-channel-response";
 import { revalidateTribeRoundCache } from "@/src/modules/messages/infrastructure/cache/tribe-round-cache-revalidation";
 import { createRequestModules } from "@/src/modules/setup";
 import { createRouteObservation } from "@/src/modules/shared/infrastructure/observability/route-observation";
@@ -29,13 +31,6 @@ const CHANNEL_ROUTE_OBSERVATION_LEVEL = {
 } as const;
 
 const CHANNEL_ROUTE_RESPONSE = {
-  duplicateSlugMessage: "Ya existe un canal con ese nombre.",
-  forbiddenMessage: "No tenés permisos para gestionar canales.",
-  invalidNameMessage:
-    `Definí un nombre de hasta ${TRIBE_CHANNEL_NAME.maxLength} caracteres y elegí un ícono para el canal.`,
-  notFoundMessage: "No pudimos encontrar la tribu.",
-  successMessage: "Canal creado.",
-  unauthorizedMessage: "Iniciá sesión para gestionar canales.",
   unexpectedListMessage: "No pudimos cargar los canales. Intentá de nuevo.",
   unexpectedMessage: "No pudimos guardar el canal. Intentá de nuevo.",
 } as const;
@@ -65,7 +60,7 @@ async function openChannelRouteScope(
     return {
       isOpen: false,
       response: routeObservation.createJsonResponse(
-        { message: CHANNEL_ROUTE_RESPONSE.unauthorizedMessage },
+        { message: TRIBE_CHANNEL_UNAUTHORIZED_MESSAGE },
         HTTP_STATUS.unauthorized,
         {
           message: input.blockedLogMessage,
@@ -190,7 +185,7 @@ function createPostResultResponse(
       return routeObservation.createJsonResponse(
         channelSaveResponseSchema.parse({
           channel: result.channel,
-          message: CHANNEL_ROUTE_RESPONSE.successMessage,
+          message: TRIBE_CHANNEL_MUTATION_MESSAGE[TRIBE_CHANNEL_MUTATION_STATUS.created],
         }),
         HTTP_STATUS.created,
         {
@@ -204,14 +199,14 @@ function createPostResultResponse(
         }
       );
     case TRIBE_CHANNEL_MUTATION_STATUS.invalidName:
-      return reject(CHANNEL_ROUTE_RESPONSE.invalidNameMessage, HTTP_STATUS.badRequest);
+      return reject(TRIBE_CHANNEL_MUTATION_MESSAGE[TRIBE_CHANNEL_MUTATION_STATUS.invalidName], HTTP_STATUS.badRequest);
     case TRIBE_CHANNEL_MUTATION_STATUS.duplicateSlug:
-      return reject(CHANNEL_ROUTE_RESPONSE.duplicateSlugMessage, HTTP_STATUS.badRequest);
+      return reject(TRIBE_CHANNEL_MUTATION_MESSAGE[TRIBE_CHANNEL_MUTATION_STATUS.duplicateSlug], HTTP_STATUS.badRequest);
     case TRIBE_CHANNEL_MUTATION_STATUS.notFound:
-      return reject(CHANNEL_ROUTE_RESPONSE.notFoundMessage, HTTP_STATUS.notFound);
+      return reject(TRIBE_NOT_FOUND_FOR_CHANNEL_CREATION_MESSAGE, HTTP_STATUS.notFound);
     case TRIBE_CHANNEL_MUTATION_STATUS.forbidden:
     default:
-      return reject(CHANNEL_ROUTE_RESPONSE.forbiddenMessage, HTTP_STATUS.forbidden);
+      return reject(TRIBE_CHANNEL_MUTATION_MESSAGE[TRIBE_CHANNEL_MUTATION_STATUS.forbidden], HTTP_STATUS.forbidden);
   }
 }
 

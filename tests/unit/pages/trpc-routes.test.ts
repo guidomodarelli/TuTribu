@@ -207,6 +207,15 @@ describe("channel management RPC", () => {
   const tribeSlug = "matematica-pro";
   const input = { tribeSlug, name: "Novedades", emoji: "⭐" };
 
+  it("asks visitors to sign in to manage channels", async () => {
+    const { client } = setupRpc({ authenticated: false });
+
+    await expect(client.channels.create.mutate(input)).rejects.toMatchObject({
+      data: { code: "UNAUTHORIZED", httpStatus: 401 },
+      message: "Iniciá sesión para gestionar canales.",
+    });
+  });
+
   it("passes validated channel fields and revalidates the list only after a successful write", async () => {
     const createTribeChannel = vi.fn<TrpcRequestContext["channels"]["createTribeChannel"]>(async () => ({
       status: "created",

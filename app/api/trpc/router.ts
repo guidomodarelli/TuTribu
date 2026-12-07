@@ -2,6 +2,11 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import { channelRpcCreateResponseSchema, channelRpcDeleteResponseSchema, channelRpcUpdateResponseSchema } from "@/src/modules/messages/application/results/tribe-channel-public-dto-schemas";
 import { TRIBE_CHANNEL_MUTATION_STATUS } from "@/src/modules/messages/constants/message-round";
 import {
+  TRIBE_CHANNEL_MUTATION_MESSAGE,
+  TRIBE_NOT_FOUND_FOR_CHANNEL_CREATION_MESSAGE,
+  TRIBE_CHANNEL_UNAUTHORIZED_MESSAGE,
+} from "@/src/modules/messages/constants/tribe-channel-response";
+import {
   tribeChannelCreateInputSchema,
   tribeChannelDeletionInputSchema,
   tribeChannelUpdateInputSchema,
@@ -39,6 +44,7 @@ const TRPC_RESPONSE_MESSAGE: Partial<Record<TRPCError["code"], string>> = {
   UNAUTHORIZED: NOTIFICATION_ROUTE_RESPONSE.unauthorizedMessage,
 } as const;
 
+const CHANNEL_PROCEDURE_PREFIX = "channels.";
 const INVITATION_PROCEDURE = "invitations.create";
 const INVITATION_RPC_MESSAGE: Partial<Record<TRPCError["code"], string>> = {
   BAD_REQUEST: "Revisá el plan asociado y los datos opcionales de la invitación.",
@@ -76,12 +82,13 @@ const INVITATION_ERROR_CODE: Partial<Record<
 
 const trpc = initTRPC.context<TrpcRequestContext>().create({
   errorFormatter({ error, path, shape }) {
-    const scopeMessage = path === INVITATION_PROCEDURE
-      ? INVITATION_RPC_MESSAGE[error.code]
+    const invitationMessage = path === INVITATION_PROCEDURE ? INVITATION_RPC_MESSAGE[error.code] : undefined;
+    const channelMessage = path?.startsWith(CHANNEL_PROCEDURE_PREFIX) && error.code === "UNAUTHORIZED"
+      ? TRIBE_CHANNEL_UNAUTHORIZED_MESSAGE
       : undefined;
     const message = error.code === "NOT_FOUND" && path === "notifications.markRead"
       ? NOTIFICATION_ROUTE_RESPONSE.notificationNotFoundMessage
-      : scopeMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
+      : invitationMessage ?? channelMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
 
     return {
       code: shape.code,
@@ -101,20 +108,6 @@ const memberMutation = memberProcedure.use(({ ctx, next }) => {
   return next();
 });
 
-const CHANNEL_MUTATION_MESSAGE = {
-  [TRIBE_CHANNEL_MUTATION_STATUS.channelHasMessages]: "Elegí otro canal para mover los mensajes.",
-  [TRIBE_CHANNEL_MUTATION_STATUS.created]: "Canal creado.",
-  [TRIBE_CHANNEL_MUTATION_STATUS.deleted]: "Canal eliminado.",
-  [TRIBE_CHANNEL_MUTATION_STATUS.duplicateSlug]: "Ya existe un canal con ese nombre.",
-  [TRIBE_CHANNEL_MUTATION_STATUS.forbidden]: "No tenés permisos para gestionar canales.",
-  [TRIBE_CHANNEL_MUTATION_STATUS.invalidChannel]: "El canal destino no pertenece a esta tribu.",
-  [TRIBE_CHANNEL_MUTATION_STATUS.invalidName]: "Revisá el nombre y el ícono del canal.",
-  [TRIBE_CHANNEL_MUTATION_STATUS.lastChannel]: "La tribu necesita al menos un canal.",
-  [TRIBE_CHANNEL_MUTATION_STATUS.movedAndDeleted]: "Canal eliminado y mensajes movidos.",
-  [TRIBE_CHANNEL_MUTATION_STATUS.notFound]: "No encontramos ese canal o tribu.",
-  [TRIBE_CHANNEL_MUTATION_STATUS.updated]: "Canal actualizado.",
-} as const;
-
 /** Procedures used by the signed-in browser UI. */
 export const appRouter = trpc.router({
   channels: trpc.router({
@@ -124,7 +117,10 @@ export const appRouter = trpc.router({
       .mutation(async ({ ctx, input }) => {
         const result = await ctx.channels.createTribeChannel(input);
         if (result.status === TRIBE_CHANNEL_MUTATION_STATUS.created) ctx.revalidateChannels(input.tribeSlug);
-        return { ...result, message: CHANNEL_MUTATION_MESSAGE[result.status] };
+        const message = result.status === TRIBE_CHANNEL_MUTATION_STATUS.notFound
+          ? TRIBE_NOT_FOUND_FOR_CHANNEL_CREATION_MESSAGE
+          : TRIBE_CHANNEL_MUTATION_MESSAGE[result.status];
+        return { ...result, message };
       }),
     update: memberMutation
       .input(tribeChannelUpdateInputSchema)
@@ -132,7 +128,7 @@ export const appRouter = trpc.router({
       .mutation(async ({ ctx, input }) => {
         const result = await ctx.channels.updateTribeChannel(input);
         if (result.status === TRIBE_CHANNEL_MUTATION_STATUS.updated) ctx.revalidateChannels(input.tribeSlug);
-        return { ...result, message: CHANNEL_MUTATION_MESSAGE[result.status] };
+        return { ...result, message: TRIBE_CHANNEL_MUTATION_MESSAGE[result.status] };
       }),
     remove: memberMutation
       .input(tribeChannelDeletionInputSchema)
@@ -143,7 +139,7 @@ export const appRouter = trpc.router({
           result.status === TRIBE_CHANNEL_MUTATION_STATUS.movedAndDeleted) {
           ctx.revalidateChannels(input.tribeSlug);
         }
-        return { ...result, message: CHANNEL_MUTATION_MESSAGE[result.status] };
+        return { ...result, message: TRIBE_CHANNEL_MUTATION_MESSAGE[result.status] };
       }),
   }),
   invitations: trpc.router({
