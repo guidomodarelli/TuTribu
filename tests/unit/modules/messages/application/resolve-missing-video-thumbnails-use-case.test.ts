@@ -128,7 +128,7 @@ describe("resolveMissingVideoThumbnails", () => {
 });
 
 describe("selectMessageIdsNeedingVideoThumbnail", () => {
-  it("selects only messages with a thumbnail-less non-youtube video", () => {
+  it("selects only messages with a video that needs an oEmbed thumbnail", () => {
     const messages = [
       {
         id: "needs-vimeo",
@@ -179,6 +179,19 @@ describe("selectMessageIdsNeedingVideoThumbnail", () => {
             id: "v3",
             kind: "video" as const,
             provider: "youtube" as const,
+            sortOrder: 0,
+            thumbnailUrl: null,
+          },
+        ],
+      },
+      {
+        id: "direct-mp4-only",
+        media: [
+          {
+            externalId: "https://media.example.com/video.mp4",
+            id: "v4",
+            kind: "video" as const,
+            provider: "mp4" as const,
             sortOrder: 0,
             thumbnailUrl: null,
           },

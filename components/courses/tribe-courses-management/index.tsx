@@ -100,7 +100,7 @@ const COURSES_MANAGEMENT_COPY = {
   titleRequiredMessage: "Escribí un título.",
   unexpectedError: "No pudimos completar la acción. Intentá de nuevo.",
   videoUrlHelp:
-    "Pegá la URL completa del video (Vimeo, Wistia, Loom o YouTube).",
+    "Pegá la URL completa del video (Vimeo, Wistia, Loom, YouTube o un MP4 directo por HTTPS).",
   videoUrlLabel: "URL del video",
   videoUrlPlaceholder: "https://vimeo.com/123456789",
 } as const;
@@ -118,6 +118,7 @@ const LESSON_DESCRIPTION_EDITOR_COPY = {
 
 const PROVIDER_LABEL: Record<VideoProvider, string> = {
   [VIDEO_PROVIDER.loom]: "Loom",
+  [VIDEO_PROVIDER.mp4]: "MP4",
   [VIDEO_PROVIDER.vimeo]: "Vimeo",
   [VIDEO_PROVIDER.wistia]: "Wistia",
   [VIDEO_PROVIDER.youtube]: "YouTube",
@@ -153,6 +154,8 @@ function buildCanonicalVideoUrl(
   externalVideoId: string
 ): string {
   switch (provider) {
+    case VIDEO_PROVIDER.mp4:
+      return externalVideoId;
     case VIDEO_PROVIDER.vimeo: {
       const [id, hash] = externalVideoId.split(VIMEO_HASH_SEPARATOR);
       return hash

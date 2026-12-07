@@ -126,7 +126,7 @@ describe("TribeStoryManagement", () => {
 
     expect(
       screen.getByText(
-        "Ingresá un link de video de YouTube, Vimeo, Wistia o Loom."
+        "Ingresá un link de video de YouTube, Vimeo, Wistia, Loom o un MP4 directo por HTTPS."
       )
     ).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();

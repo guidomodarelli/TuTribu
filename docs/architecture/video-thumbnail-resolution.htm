@@ -53,6 +53,7 @@ code{font-family:'DM Mono',monospace;background:#f0ede6;padding:1px 5px;border-r
   <li><strong>YouTube</strong>: deterministico. <code>buildVideoThumbnailSource</code> (en <code>src/modules/shared/application/video</code>) arma <code>https://i.ytimg.com/vi/&lt;id&gt;/hqdefault.jpg</code> en el render, sin red ni persistencia.</li>
   <li><strong>Vimeo, Wistia, Loom</strong>: no exponen una URL deterministica. Se resuelve via <strong>oEmbed</strong> (campo <code>thumbnail_url</code>) y se persiste en <code>message_videos.thumbnail_url</code>. La URL objetivo del oEmbed la arma <code>buildVideoOEmbedRequestUrl</code>; para Wistia usa el host canonico <code>fast.wistia.com</code> (el endpoint resuelve por el <code>hashed_id</code> del path, pero <code>fast.wistia.net</code> no matchea la regex documentada de targets aceptados).</li>
 </ul>
+<p>Los archivos MP4 directos usan el indicador de video adjunto. Se excluyen de la resolución de miniaturas desde la selección inicial y en la consulta SQL.</p>
 <p>La UI usa <code>buildVideoThumbnailSource(provider, externalId) ?? mediaItem.thumbnailUrl ?? null</code>: YouTube siempre tiene preview; el resto lo muestra una vez resuelto.</p>
 </div>
 

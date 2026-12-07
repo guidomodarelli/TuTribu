@@ -41,6 +41,7 @@ import {
   InvalidVideoUrlError,
   parseExternalVideoUrl,
 } from "@/src/modules/shared/domain/value-objects/external-video-url";
+import { VIDEO_PROVIDER } from "@/src/modules/shared/domain/value-objects/video-provider";
 
 /**
  * Post-event use cases of one occurrence: recording and materials (event
@@ -182,9 +183,8 @@ export function getTribeEventPostEvent(dependencies: PostEventDependencies) {
 /**
  * "Agregar grabación y materiales" (event managers): replaces the recording
  * and the materials of a finished, non-cancelled occurrence. The recording
- * URL must be a supported provider (YouTube, Vimeo, Wistia, Loom), the same
- * parser course lessons use, and its parsed id must fit the stored id limit
- * (`recordingExternalIdMaxLength`). Publishing the first recording notifies the
+ * URL uses the same parser as course lessons. For providers using a video ID,
+ * that ID must fit the recording table's limit. Publishing the first recording notifies the
  * attendees in the same transaction (database trigger).
  */
 export function saveTribeEventPostEvent(dependencies: PostEventDependencies) {
@@ -213,6 +213,7 @@ export function saveTribeEventPostEvent(dependencies: PostEventDependencies) {
         // The shared parser accepts unbounded Wistia and Vimeo ids; the
         // recording table stores at most this many characters.
         if (
+          parsedVideo.provider !== VIDEO_PROVIDER.mp4 &&
           parsedVideo.externalId.length > TRIBE_EVENT_POST_EVENT_LIMIT.recordingExternalIdMaxLength
         ) {
           return { status: TRIBE_EVENT_MUTATION_STATUS.invalidRecordingUrl };

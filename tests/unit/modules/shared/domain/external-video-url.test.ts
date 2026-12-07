@@ -6,6 +6,27 @@ import {
 } from "@/src/modules/shared/domain/value-objects/external-video-url";
 
 describe("parseExternalVideoUrl", () => {
+  describe("direct MP4", () => {
+    it("preserves the full HTTPS URL, including query parameters", () => {
+      const videoUrl = "https://media.example.com/lesson.MP4?quality=720";
+
+      expect(parseExternalVideoUrl(`  ${videoUrl}  `)).toEqual({
+        externalId: videoUrl,
+        provider: VIDEO_PROVIDER.mp4,
+      });
+    });
+
+    it.each([
+      "http://media.example.com/lesson.mp4",
+      "https://account:password@media.example.com/lesson.mp4",
+      "https://media.example.com/watch?file=lesson.mp4",
+      "https://media.example.com/lesson.webm",
+      `https://media.example.com/lesson.mp4?value=${"a".repeat(2048)}`,
+    ])("rejects unsupported direct video URLs", (videoUrl) => {
+      expect(() => parseExternalVideoUrl(videoUrl)).toThrow(InvalidVideoUrlError);
+    });
+  });
+
   describe("vimeo", () => {
     it("parses a canonical vimeo URL", () => {
       expect(parseExternalVideoUrl("https://vimeo.com/123456789")).toEqual({

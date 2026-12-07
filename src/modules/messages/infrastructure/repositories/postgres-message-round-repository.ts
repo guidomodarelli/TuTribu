@@ -134,7 +134,8 @@ function isVideoProvider(value: string | null | undefined): value is VideoProvid
     value === VIDEO_PROVIDER.youtube ||
     value === VIDEO_PROVIDER.vimeo ||
     value === VIDEO_PROVIDER.wistia ||
-    value === VIDEO_PROVIDER.loom
+    value === VIDEO_PROVIDER.loom ||
+    value === VIDEO_PROVIDER.mp4
   );
 }
 

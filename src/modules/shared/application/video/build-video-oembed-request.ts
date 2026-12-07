@@ -89,6 +89,7 @@ function buildVideoPageUrl(
       return `${VIDEO_PAGE_URL.wistiaEmbedIframe}${externalId}`;
     case VIDEO_PROVIDER.loom:
       return `${VIDEO_PAGE_URL.loomShare}${externalId}`;
+    case VIDEO_PROVIDER.mp4:
     case VIDEO_PROVIDER.youtube:
     default:
       return null;

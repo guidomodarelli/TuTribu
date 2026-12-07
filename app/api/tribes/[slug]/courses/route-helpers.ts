@@ -36,7 +36,7 @@ export const COURSE_ROUTE_RESPONSE = {
   invalidInputMessage:
     "Completá el título y los campos requeridos del contenido.",
   invalidVideoUrlMessage:
-    "Pegá una URL válida de Vimeo, Wistia, Loom o YouTube.",
+    "Pegá un enlace de Vimeo, Wistia, Loom, YouTube o un MP4 directo por HTTPS.",
   notFoundMessage: "No pudimos encontrar el contenido buscado.",
   unauthorizedMessage: "Iniciá sesión para gestionar los cursos.",
   unexpectedCreateMessage:

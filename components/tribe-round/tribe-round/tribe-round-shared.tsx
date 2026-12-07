@@ -254,13 +254,14 @@ export const TRIBE_ROUND_COPY = {
   videoComposerHeading: "Link del video",
   videoEmbedTitlePrefix: "Video adjunto al mensaje",
   videoInvalidUrl:
-    "No pudimos reconocer este link. Probá con YouTube, Vimeo, Wistia o Loom.",
+    "No pudimos reconocer este link. Probá con YouTube, Vimeo, Wistia, Loom o un MP4 directo por HTTPS.",
   videoMissing: "Pegar un link de video válido",
   videoProviderDetectedPrefix: "Proveedor detectado:",
   videoRemoveButton: "Quitar video",
   videoUrlPlaceholder: "https://youtube.com/watch?v=...",
   videoProviderLabel: {
     [VIDEO_PROVIDER.loom]: "Loom",
+    [VIDEO_PROVIDER.mp4]: "MP4",
     [VIDEO_PROVIDER.vimeo]: "Vimeo",
     [VIDEO_PROVIDER.wistia]: "Wistia",
     [VIDEO_PROVIDER.youtube]: "YouTube",
@@ -1147,6 +1148,10 @@ export function buildEditableVideoUrl(video: {
   externalId: string;
   provider: string;
 }): string {
+  if (video.provider === VIDEO_PROVIDER.mp4) {
+    return video.externalId;
+  }
+
   if (video.provider === VIDEO_PROVIDER.youtube) {
     return EDITABLE_VIDEO_URL_TEMPLATE.youtube + video.externalId;
   }

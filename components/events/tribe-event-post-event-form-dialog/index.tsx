@@ -67,7 +67,7 @@ const BUTTON_ATTRIBUTE = {
 const COPY = {
   addMaterial: "Agregar material",
   description:
-    "Pegá el link de la grabación (YouTube, Vimeo, Wistia o Loom) y los links de slides, documentos o repositorios. Quienes respondieron Voy o Tal vez reciben un aviso cuando publicás la primera grabación.",
+    "Pegá el link de la grabación (YouTube, Vimeo, Wistia, Loom o un MP4 directo por HTTPS) y los links de slides, documentos o repositorios. Quienes respondieron Voy o Tal vez reciben un aviso cuando publicás la primera grabación.",
   invalidMaterial: "Cada material necesita un nombre y un link que empiece con http o https.",
   invalidRecording: "El link de la grabación tiene que empezar con http o https.",
   materialTitleLabel: (position: number) => `Nombre del material ${position}`,

@@ -48,7 +48,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Si un flujo nuevo no tiene manual, crear el archivo temático y enlazarlo desde el menú. Si se mueve o elimina un flujo, actualizar sus referencias y evitar enlaces rotos o instrucciones obsoletas.
 - Aplicar la skill `user-manual`, conservar la trazabilidad del código documentado y validar los archivos y su navegación según `user-guides/AGENTS.md` antes de cerrar el trabajo. Distinguir capturas reales de esquemas y funciones implementadas de capacidades sin recorrido disponible.
 - Los manuales internos complementan la documentación bajo `docs/`; no reemplazan `docs/architecture/` como fuente de decisiones arquitectónicas ni cambian el formato `.htm` exigido allí. `AGENTS.md` sigue siendo un archivo de control Markdown.
-- Un cambio sin efecto en los flujos documentados no exige reescribir manuales ajenos al cambio. No modificar su política de seguimiento, publicar, commitear ni subir los manuales sin instrucciones del usuario.
+- Versionar y subir las actualizaciones de los manuales internos junto con el cambio que documentan, como parte del mismo PR. Limitar la actualización a los flujos afectados.
 
 ### Skill coverage registry
 

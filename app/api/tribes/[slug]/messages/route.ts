@@ -108,7 +108,7 @@ const CREATE_MESSAGE_ROUTE_RESPONSE = {
   invalidPollOptionTooLongMessage: "Acortá las opciones de la encuesta.",
   invalidPollTooManyOptionsMessage: "Usá menos opciones para publicar la encuesta.",
   invalidVideoUrlMessage:
-    "No pudimos reconocer ese link de video. Probá con YouTube, Vimeo, Wistia o Loom.",
+    "No pudimos reconocer ese link de video. Probá con YouTube, Vimeo, Wistia, Loom o un MP4 directo por HTTPS.",
   invalidFileMessage:
     "No pudimos adjuntar esos archivos. Revisá el tipo y el tamaño, y volvé a subirlos.",
   successMessage: "Mensaje creado.",

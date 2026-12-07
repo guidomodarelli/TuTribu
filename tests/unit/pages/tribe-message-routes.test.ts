@@ -556,7 +556,7 @@ describe("Tribe message routes", () => {
     expect(response.status).toBe(400);
     expect(body).toEqual({
       message:
-        "No pudimos reconocer ese link de video. Probá con YouTube, Vimeo, Wistia o Loom.",
+        "No pudimos reconocer ese link de video. Probá con YouTube, Vimeo, Wistia, Loom o un MP4 directo por HTTPS.",
     });
     expect(createTribeMessage).not.toHaveBeenCalled();
     expect(revalidateTag).not.toHaveBeenCalled();

@@ -65,7 +65,7 @@ Estas reglas se aplican a los archivos de `user-guides/` y complementan las inst
 - Filtrar permisos, mensajes, límites y preguntas frecuentes por tema. No duplicar tablas globales completas en todos los archivos.
 - Documentar desde la rama base actualizada. Antes de una actualización de contenido, comparar con el commit registrado mediante `source-trace.py diff`. No actualizar la trazabilidad a un código distinto sin comprobar los cambios relevantes.
 - Mantener las metas `heritage:source-*` y el pie con el commit del código documentado en cada archivo. Una reorganización debe conservar la procedencia del contenido y registrar la nueva fuente cuando se haya verificado.
-- Respetar la política de seguimiento actual del repositorio: el manual original ya está versionado. No introducir reglas de ignore que oculten los nuevos manuales o este archivo de control. No publicar, commitear ni subir cambios por iniciativa propia.
+- Incluir los manuales internos actualizados en el commit o PR del cambio que documentan. Mantener los manuales y este archivo de control bajo seguimiento de Git.
 
 ## Capturas y esquemas
 
