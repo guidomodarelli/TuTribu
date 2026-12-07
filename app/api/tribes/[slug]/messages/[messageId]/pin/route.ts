@@ -30,6 +30,16 @@ const TOGGLE_MESSAGE_PIN_ROUTE_RESPONSE = {
 /** The optional desired state allows safe retries and accepts the legacy empty request. */
 const PIN_BODY_SCHEMA = z.strictObject({ pinned: z.boolean().optional() });
 
+/** Empty request streams retain the legacy toggle. Invalid JSON is rejected by the schema. */
+async function readPinBody(request: Request): Promise<unknown> {
+  try {
+    const body = (await request.text()).trim();
+    return body ? JSON.parse(body) as unknown : {};
+  } catch {
+    return null;
+  }
+}
+
 type ToggleMessagePinResult = Awaited<
   ReturnType<RequestModules["messages"]["useCases"]["toggleMessagePin"]>
 >;
@@ -86,8 +96,7 @@ export async function POST(
     context,
     { log: TOGGLE_MESSAGE_PIN_ROUTE_LOG, response: TOGGLE_MESSAGE_PIN_ROUTE_RESPONSE },
     async ({ member, messageId, modules, slug }) => {
-      const body: unknown = request.body === null ? {} : await request.json().catch(() => null);
-      const parsed = PIN_BODY_SCHEMA.safeParse(body);
+      const parsed = PIN_BODY_SCHEMA.safeParse(await readPinBody(request));
 
       if (!parsed.success) {
         return createRouteJsonResponse(
