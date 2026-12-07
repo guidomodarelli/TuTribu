@@ -3,12 +3,11 @@
  */
 import { toast } from "@golfo/ui";
 import type { z } from "zod";
-import { messagePinResponseSchema } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
+import { messagePinResponseSchema, messagePollVoteResponseSchema } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
 import type { TribeRoundMessageResult } from "@/src/modules/messages/application/results/tribe-round-result";
 import {
   getOptimisticPinnedAt,
   getPersistedPollSelection,
-  type MessagePollResponse,
   type PendingLikeIntent,
   type PendingPollVoteIntent,
   sortMessagesByPinnedState,
@@ -602,7 +601,7 @@ const takePollVoteIntentToSend = (controller: TribeRoundController,
  */
 const settlePollVoteResponse = (controller: TribeRoundController, 
   messageId: string,
-  poll: NonNullable<MessagePollResponse["poll"]>
+  poll: NonNullable<TribeRoundMessageResult["poll"]>
 ) => {
   const latestPendingPollVoteIntent =
     controller.pendingPollVoteIntentsRef.current[messageId];
@@ -676,7 +675,7 @@ const flushPendingPollVoteIntent = async (controller: TribeRoundController, mess
   const actionTribeSlug = controller.tribeSlug;
 
   try {
-    const response = await submitJsonRequest<MessagePollResponse>(
+    const payload = await submitJsonRequest<unknown>(
       TRIBE_ROUND_ENDPOINT.pollVotes(actionTribeSlug, messageId),
       { optionIds: pendingPollVoteIntent.intendedOptionIds }
     );
@@ -685,11 +684,12 @@ const flushPendingPollVoteIntent = async (controller: TribeRoundController, mess
       return;
     }
 
-    if (!response.poll) {
+    const response = messagePollVoteResponseSchema.safeParse(payload);
+    if (!response.success || response.data.poll.id !== pendingPollVoteIntent.baselinePoll.id) {
       throw new Error(TRIBE_ROUND_COPY.pollSubmitError);
     }
 
-    settlePollVoteResponse(controller, messageId, response.poll);
+    settlePollVoteResponse(controller, messageId, response.data.poll);
   } catch (error) {
     if (controller.currentTribeSlugRef.current !== actionTribeSlug) {
       return;

@@ -1,6 +1,7 @@
 /**
  * @file Copy, constants, types, and pure helpers shared by the tribe round modules.
  */
+import type { MessageContentUpdateResponse } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
 import { createElement, type CSSProperties, useEffect } from "react";
 import { PinIcon } from "lucide-react";
 import {
@@ -552,43 +553,16 @@ type ApiErrorResponse = {
   message?: string;
 };
 
-export type CreateMessageResponse = {
-  message?: string;
-  /** The server already stored this publication under the same idempotency key. */
-  replayed?: boolean;
-  tribeMessage?: TribeRoundMessageResult;
-};
-
 /** Idempotency key of the last submitted draft, reused only when that same draft is sent again. */
 export type PendingCreateMessageKey = {
   fingerprint: string;
   key: string;
 };
 
-export type MessagePollResponse = {
-  message?: string;
-  poll?: NonNullable<TribeRoundMessageResult["poll"]> | null;
-};
-
 export type ToggleLikeResponse = {
   likedByViewer?: boolean;
   likeCount?: number;
   message?: string;
-};
-
-export type UpdateCreatedAtResponse = {
-  createdAt?: string;
-  message?: string;
-};
-
-export type UpdateMessageContentResponse = {
-  content?: string;
-  files?: NonNullable<TribeRoundMessageResult["files"]>;
-  media?: NonNullable<TribeRoundMessageResult["media"]>;
-  message?: string;
-  messageId?: string;
-  poll?: NonNullable<TribeRoundMessageResult["poll"]> | null;
-  title?: string;
 };
 
 export const COMPOSER_IMAGE_UPLOAD_STATUS = {
@@ -1940,22 +1914,19 @@ export function hasMessageFileChanges(
  *
  * @param message - Message before the edit.
  * @param response - Edit response.
- * @param submitted - Title and content the author submitted.
  * @returns The edited message.
  */
 export function applyMessageContentUpdate<MessageResult extends TribeRoundMessageResult>(
   message: MessageResult,
-  response: UpdateMessageContentResponse,
-  submitted: { content: string; title: string }
+  response: MessageContentUpdateResponse
 ) {
   return {
     ...message,
-    content:
-      typeof response.content === "string" ? response.content : submitted.content,
+    content: response.content,
     ...(response.files !== undefined ? { files: response.files } : {}),
     ...(response.media !== undefined ? { media: response.media } : {}),
     ...(response.poll !== undefined ? { poll: response.poll } : {}),
-    title: typeof response.title === "string" ? response.title : submitted.title,
+    title: response.title,
   };
 }
 

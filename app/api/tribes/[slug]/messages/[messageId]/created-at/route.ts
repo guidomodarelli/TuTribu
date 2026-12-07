@@ -1,3 +1,4 @@
+import { messageCreatedAtUpdateResponseSchema } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
 import { MESSAGE_MUTATION_STATUS } from "@/src/modules/messages/constants/message-round";
 import { revalidateTribeRoundCache } from "@/src/modules/messages/infrastructure/cache/tribe-round-cache-revalidation";
 import { isUuidRouteParam } from "@/src/modules/messages/infrastructure/http/message-route-params";
@@ -50,10 +51,10 @@ function createPatchResultResponse(result: UpdateTribeMessageCreatedAtResult, sl
       revalidateTribeRoundCache(slug);
 
       return createRouteJsonResponse(
-        {
+        messageCreatedAtUpdateResponseSchema.parse({
           createdAt: result.createdAt,
           message: UPDATE_MESSAGE_CREATED_AT_ROUTE_RESPONSE.successMessage,
-        },
+        }),
         HTTP_STATUS.ok
       );
     case MESSAGE_MUTATION_STATUS.invalidContent:

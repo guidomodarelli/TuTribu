@@ -1,3 +1,4 @@
+import { messagePollVoteResponseSchema } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
 import { MESSAGE_MUTATION_STATUS } from "@/src/modules/messages/constants/message-round";
 import { revalidateTribeRoundCache } from "@/src/modules/messages/infrastructure/cache/tribe-round-cache-revalidation";
 import {
@@ -37,10 +38,10 @@ function createPostResultResponse(result: SubmitMessagePollVoteResult, slug: str
       revalidateTribeRoundCache(slug);
 
       return createRouteJsonResponse(
-        {
+        messagePollVoteResponseSchema.parse({
           message: MESSAGE_POLL_VOTE_RESPONSE.successMessage,
           poll: result.poll,
-        },
+        }),
         HTTP_STATUS.ok
       );
     case MESSAGE_MUTATION_STATUS.invalidPoll:

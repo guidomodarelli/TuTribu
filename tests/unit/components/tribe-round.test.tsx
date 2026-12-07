@@ -2632,6 +2632,31 @@ describe("TribeRound", () => {
     expect(screen.queryByRole("dialog", { name: "Mensaje" })).not.toBeInTheDocument();
   });
 
+  it("keeps the edited message draft when another message is confirmed", async () => {
+    const user = userEvent.setup();
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({
+      content: "Otro contenido",
+      messageId: "another-message",
+      title: "Otro mensaje",
+    }));
+    const editableRound = {
+      ...round,
+      messages: [{ ...round.messages[0], permissions: { canDelete: false, canEdit: true } }],
+    };
+    render(<TribeRound authenticatedMember={authenticatedMember} tribeSlug="matematica-pro" round={editableRound} />);
+
+    await user.click(screen.getByRole("button", { name: "Acciones del mensaje" }));
+    await user.click(screen.getByRole("menuitem", { name: "Editar mensaje" }));
+    const title = screen.getByRole("textbox", { name: "Título del mensaje" });
+    await user.clear(title);
+    await user.type(title, "Mi borrador");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(title).toHaveValue("Mi borrador");
+    expect(screen.queryByText("Otro contenido")).not.toBeInTheDocument();
+  });
+
   it("omits the files field when editing without touching attachments", async () => {
     const user = userEvent.setup();
 
@@ -2948,6 +2973,23 @@ describe("TribeRound", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("keeps a publication draft when the replay flag is malformed", async () => {
+    const user = userEvent.setup();
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({ replayed: "true" }));
+    render(<TribeRound authenticatedMember={authenticatedMember} tribeSlug="matematica-pro" round={round} />);
+
+    await user.click(screen.getByRole("button", { name: "Compartí algo en la ronda" }));
+    await user.type(screen.getByRole("textbox", { name: "Título del mensaje" }), "Nuevo encuentro");
+    setMessageEditorContent(screen.getByRole("textbox", { name: "Contenido del mensaje" }), "Nos vemos el viernes.");
+    await user.click(screen.getByRole("button", { name: "Canal del mensaje" }));
+    await user.click(screen.getByRole("menuitem", { name: "Intro and Goals" }));
+    await user.click(screen.getByRole("button", { name: "Compartir" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No pudimos crear el mensaje."));
+    expect(screen.getByRole("textbox", { name: "Título del mensaje" })).toHaveValue("Nuevo encuentro");
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("reconciles a publication whose response was lost by resending it once with the same key, without restoring the draft", async () => {
@@ -3622,6 +3664,7 @@ describe("TribeRound", () => {
         json: async () => ({
           content: "Sumate al encuentro",
           message: "Mensaje actualizado.",
+          messageId: createdMessage.id,
           title: "Nuevo encuentro",
         }),
         ok: true,
@@ -4281,6 +4324,7 @@ describe("TribeRound", () => {
               },
             ],
             message: "Mensaje actualizado.",
+            messageId: "message-1",
             title: "Anuncio inicial",
           }),
           ok: true,
@@ -5134,6 +5178,7 @@ describe("TribeRound", () => {
       json: async () => ({
         content: "[https://zoom.us/j/123456789](#)",
         message: "Mensaje actualizado.",
+        messageId: "message-1",
         title: "Nuevo encuentro",
       }),
       ok: true,
@@ -5594,6 +5639,20 @@ describe("TribeRound", () => {
         })
       );
     });
+  });
+
+  it("rolls back a vote when the confirmation belongs to a different poll", async () => {
+    const user = userEvent.setup();
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({
+      poll: { ...roundWithPoll.messages[0].poll, id: "another-poll" },
+    }));
+    render(<TribeRound authenticatedMember={authenticatedMember} tribeSlug="matematica-pro" round={roundWithPoll} />);
+
+    await user.click(screen.getByRole("button", { name: /Abrir mensaje: Anuncio inicial/i }));
+    await user.click(screen.getByLabelText("Álgebra"));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No pudimos registrar tu voto."));
+    expect(screen.getByLabelText("Álgebra")).not.toBeChecked();
   });
 
   it("disables poll voting when the viewer cannot react", async () => {
@@ -6874,6 +6933,29 @@ describe("TribeRound", () => {
       );
     });
     expect(refreshMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the date editor open when the server does not confirm the timestamp", async () => {
+    const user = userEvent.setup();
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({}));
+    render(
+      <TribeRound
+        authenticatedMember={authenticatedMember}
+        tribeSlug="matematica-pro"
+        round={{
+          ...round,
+          viewerPermissions: { ...round.viewerPermissions, canEditMessageCreatedAt: true },
+        }}
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Acciones del mensaje" }));
+    await user.click(screen.getByRole("menuitem", { name: "Editar fecha de creación" }));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No pudimos actualizar la fecha del mensaje."));
+    expect(screen.getByLabelText("Fecha y hora")).toBeInTheDocument();
+    expect(refreshMock).not.toHaveBeenCalled();
   });
 
   it("shows a warning when the pinned message limit is reached", async () => {

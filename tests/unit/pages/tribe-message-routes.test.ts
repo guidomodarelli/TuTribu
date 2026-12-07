@@ -309,6 +309,7 @@ describe("Tribe message routes", () => {
         createdAt: "2026-04-26T12:00:00.000Z",
         likedByViewer: false,
         likeCount: 0,
+        title: "Anuncio inicial",
         poll: {
           allowMultipleVotes: true,
           id: "poll-1",
@@ -348,6 +349,15 @@ describe("Tribe message routes", () => {
     createTribeMessage.mockResolvedValue({
       message: {
         id: "message-1",
+        author: { id: "member-1", name: "Grace Hopper", role: "tribemate", avatarFallback: "GH", image: null },
+        channel: { accessScope: "tribemates", emoji: "🔥", id: "channel-ronda", name: "Ronda", slug: "ronda", sortOrder: 20 },
+        content: "Primera mensaje",
+        createdAt: "2026-04-26T12:00:00.000Z",
+        likedByViewer: false,
+        likeCount: 0,
+        replies: [],
+        replyCount: 0,
+        title: "Anuncio inicial",
         media: [
           {
             altText: "",

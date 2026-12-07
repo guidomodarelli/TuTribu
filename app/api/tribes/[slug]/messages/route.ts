@@ -12,7 +12,7 @@ import type {
   MessageFileDraftCommand,
   MessageMediaDraftCommand,
 } from "@/src/modules/messages/application/commands/tribe-message-command";
-import { tribeRoundPageResponseSchema } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
+import { messageCreationResponseSchema, tribeRoundPageResponseSchema } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
 import { selectMessageIdsNeedingVideoThumbnail } from "@/src/modules/messages/application/use-cases/resolve-missing-video-thumbnails-use-case";
 import { TRIBE_ROUND_FIRST_PAGE } from "@/src/modules/messages/constants/tribe-round-query";
 import {
@@ -424,21 +424,21 @@ function createPostResultResponse(result: CreateTribeMessageResult, slug: string
       revalidateTribeRoundCache(slug);
 
       return createRouteJsonResponse(
-        {
+        messageCreationResponseSchema.parse({
           message: CREATE_MESSAGE_ROUTE_RESPONSE.replayedMessage,
           replayed: true,
           ...(result.messageId ? { messageId: result.messageId } : {}),
-        },
+        }),
         HTTP_STATUS.ok
       );
     case MESSAGE_MUTATION_STATUS.created:
       revalidateTribeRoundCache(slug);
 
       return createRouteJsonResponse(
-        {
+        messageCreationResponseSchema.parse({
           message: CREATE_MESSAGE_ROUTE_RESPONSE.successMessage,
           tribeMessage: result.message,
-        },
+        }),
         HTTP_STATUS.created
       );
     case MESSAGE_MUTATION_STATUS.invalidContent:
