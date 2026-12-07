@@ -1,3 +1,4 @@
+import { tribeMessageLikersResponseSchema } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
 import { MESSAGE_MUTATION_STATUS } from "@/src/modules/messages/constants/message-round";
 import { isUuidRouteParam } from "@/src/modules/messages/infrastructure/http/message-route-params";
 import {
@@ -61,7 +62,7 @@ export async function GET(
       switch (result.status) {
         case LIST_MESSAGE_LIKERS_STATUS.found:
           return createRouteJsonResponse(
-            { likers: result.likers, totalCount: result.totalCount },
+            tribeMessageLikersResponseSchema.parse({ likers: result.likers, totalCount: result.totalCount }),
             HTTP_STATUS.ok
           );
         case MESSAGE_MUTATION_STATUS.notFound:

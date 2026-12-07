@@ -7542,6 +7542,24 @@ describe("TribeRound", () => {
     ).toBeInTheDocument();
   });
 
+  it("offers to reload the replies when the response is incomplete", async () => {
+    const user = userEvent.setup();
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({}));
+
+    render(
+      <TribeRound
+        authenticatedMember={authenticatedMember}
+        tribeSlug="matematica-pro"
+        round={roundWithDeferredReplies}
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: /Abrir mensaje: Anuncio inicial/i }));
+
+    const replies = screen.getByRole("region", { name: "Respuestas" });
+    expect(await within(replies).findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+  });
+
   it("does not load replies when the message has no comments", async () => {
     const user = userEvent.setup();
 
@@ -7586,18 +7604,12 @@ describe("TribeRound", () => {
   it("reloads existing replies after creating a reply from a failed deferred load", async () => {
     const user = userEvent.setup();
     const failedLoadMessage = "No pudimos cargar las respuestas.";
+    const deferredReplyWrite = createDeferredResponse();
 
     (global.fetch as Mock).mockImplementation(
       async function (url: string, init?: RequestInit) {
         if (init?.method === "POST") {
-          return {
-            json: async () => ({
-              reply: createdReply,
-              message: "Respuesta creado.",
-            }),
-            ok: true,
-            statusText: "Created",
-          };
+          return deferredReplyWrite.promise;
         }
 
         const getRepliesCalls = (global.fetch as Mock).mock.calls.filter(
@@ -7665,7 +7677,15 @@ describe("TribeRound", () => {
     expect(
       await within(repliesSection).findByText("Respuesta anterior")
     ).toBeInTheDocument();
-    expect(within(repliesSection).getByText("Excelente clase")).toBeInTheDocument();
+    await act(async () => {
+      deferredReplyWrite.resolve(Response.json({
+        message: "Respuesta creado.",
+        reply: createdReply,
+      }, { status: 201 }));
+    });
+    await waitFor(() => {
+      expect(within(repliesSection).getAllByText("Excelente clase")).toHaveLength(1);
+    });
   });
 
   it("preserves a created reply when the failed deferred load retry returns stale replies first", async () => {

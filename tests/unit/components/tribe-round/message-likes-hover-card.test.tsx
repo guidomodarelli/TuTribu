@@ -206,6 +206,17 @@ describe("MessageLikesHoverCard", () => {
     expect(handleClick).toHaveBeenCalledTimes(1);
   });
 
+  it("shows an error instead of claiming there are no likes when the response is incomplete", async () => {
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({}));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    renderHoverCard(3);
+    await openHoverCard(user);
+
+    expect(await screen.findByText("No pudimos cargar las reacciones.")).toBeInTheDocument();
+    expect(screen.queryByText("Todavía nadie dio me gusta.")).not.toBeInTheDocument();
+  });
+
   it("shows the empty state when the message has no likes", async () => {
     (global.fetch as Mock).mockResolvedValueOnce({
       json: async () => ({ likers: [], totalCount: 0 }),

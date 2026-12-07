@@ -14,6 +14,7 @@ import {
 
 import { Avatar, HoverCard, Popover, PopoverContent, PopoverTrigger } from "@golfo/ui";
 
+import { readMessageLikersRequest } from "@/lib/messages/tribe-message-discussion-api-client";
 import type { MessageLikerResult } from "@/src/modules/messages/application/results/tribe-round-result";
 
 import styles from "./styles.module.scss";
@@ -57,11 +58,6 @@ const LIKERS_LOAD_STATUS = {
 
 type LikersLoadStatus =
   (typeof LIKERS_LOAD_STATUS)[keyof typeof LIKERS_LOAD_STATUS];
-
-type ListLikersResponse = {
-  likers?: MessageLikerResult[];
-  totalCount?: number;
-};
 
 type MessageLikesHoverCardProps = {
   children: ReactNode;
@@ -181,23 +177,17 @@ function useMessageLikers(tribeSlug: string, messageId: string): MessageLikersSt
     setStatus(LIKERS_LOAD_STATUS.loading);
 
     try {
-      const response = await fetch(
+      const result = await readMessageLikersRequest(
         buildLikesEndpoint(tribeSlug, messageId),
-        { signal: controller.signal }
+        MESSAGE_LIKES_HOVER_CARD_COPY.errorMessage,
+        controller.signal
       );
-
-      if (!response.ok) {
-        throw new Error(response.statusText);
-      }
-
-      const body = (await response.json().catch(() => ({}))) as ListLikersResponse;
-
       if (controller.signal.aborted) {
         return;
       }
 
-      setLikers(Array.isArray(body.likers) ? body.likers : []);
-      setTotalCount(typeof body.totalCount === "number" ? body.totalCount : 0);
+      setLikers(result.likers);
+      setTotalCount(result.totalCount);
       setStatus(LIKERS_LOAD_STATUS.loaded);
     } catch {
       if (controller.signal.aborted) {

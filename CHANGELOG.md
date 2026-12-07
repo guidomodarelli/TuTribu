@@ -15,6 +15,8 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 ### Fixed
 
 - Al verificar precios o suscriptores de Mercado Pago, TuTribu conserva los datos anteriores y muestra un error si la respuesta está incompleta.
+
+- En Fogón, una carga incompleta de reacciones o respuestas muestra un error. Si una respuesta recién publicada aparece durante la recarga, el hilo la muestra una sola vez.
 - Al iniciar o reintentar un pago de membresía, TuTribu verifica el enlace de destino y muestra un error si no puede abrir el pago.
 - En Cursos, el progreso vuelve al estado anterior si TuTribu no puede confirmar que se marcó o desmarcó la lección.
 - En Precios, el alta, la edición y la eliminación esperan una confirmación. Cuando el primer precio de membresía queda como actual, la pantalla actualiza la opción gratuita.
