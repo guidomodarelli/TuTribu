@@ -111,6 +111,10 @@ const channels = [
   },
 ];
 
+function rpcSuccess(data: unknown): Response {
+  return Response.json({ result: { data } });
+}
+
 function getChannelItem(channelName: string): HTMLElement {
   const channelList = screen.getByRole("list", {
     name: "Canales configurados",
@@ -193,9 +197,7 @@ describe("TribeChannelManagement", () => {
   });
 
   it("creates a channel only after selecting an emoji from the picker", async () => {
-    (global.fetch as Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
+    (global.fetch as Mock).mockResolvedValueOnce(rpcSuccess({
         channel: {
           accessScope: "tribemates",
           emoji: "⭐",
@@ -204,9 +206,8 @@ describe("TribeChannelManagement", () => {
           slug: "novedades",
           sortOrder: 30,
         },
-        message: "Canal creado.",
-      }),
-    });
+        message: "Canal creado.", status: "created",
+      }));
 
     const user = userEvent.setup();
 
@@ -238,9 +239,10 @@ describe("TribeChannelManagement", () => {
     await user.click(createButton);
 
     expect(global.fetch).toHaveBeenCalledWith(
-      "/api/tribes/matematica-pro/channels",
+      "/api/trpc/channels.create",
       expect.objectContaining({
         body: JSON.stringify({
+          tribeSlug: "matematica-pro",
           emoji: "⭐",
           name: "Novedades",
         }),
@@ -342,16 +344,13 @@ describe("TribeChannelManagement", () => {
   });
 
   it("updates a channel emoji selected from the picker", async () => {
-    (global.fetch as Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
+    (global.fetch as Mock).mockResolvedValueOnce(rpcSuccess({
         channel: {
           ...channels[0],
           emoji: "⭐",
         },
-        message: "Canal actualizado.",
-      }),
-    });
+        message: "Canal actualizado.", status: "updated",
+      }));
 
     const user = userEvent.setup();
 
@@ -373,14 +372,16 @@ describe("TribeChannelManagement", () => {
     );
 
     expect(global.fetch).toHaveBeenCalledWith(
-      "/api/tribes/matematica-pro/channels/channel-ronda",
+      "/api/trpc/channels.update",
       expect.objectContaining({
         body: JSON.stringify({
+          tribeSlug: "matematica-pro",
+          channelId: "channel-ronda",
           emoji: "⭐",
           name: "Ronda",
           sortOrder: 10,
         }),
-        method: "PATCH",
+        method: "POST",
       })
     );
     await waitFor(() => {
@@ -391,12 +392,9 @@ describe("TribeChannelManagement", () => {
   });
 
   it("asks for confirmation and a destination before deleting a channel with messages", async () => {
-    (global.fetch as Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        message: "Canal eliminado.",
-      }),
-    });
+    (global.fetch as Mock).mockResolvedValueOnce(rpcSuccess({
+        message: "Canal eliminado.", status: "deleted",
+      }));
 
     const user = userEvent.setup();
 
@@ -426,10 +424,10 @@ describe("TribeChannelManagement", () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        "/api/tribes/matematica-pro/channels/channel-resources",
+        "/api/trpc/channels.remove",
         expect.objectContaining({
-          body: JSON.stringify({ targetChannelId: "channel-ronda" }),
-          method: "DELETE",
+          body: JSON.stringify({ tribeSlug: "matematica-pro", channelId: "channel-resources", targetChannelId: "channel-ronda" }),
+          method: "POST",
         })
       );
     });
@@ -439,10 +437,7 @@ describe("TribeChannelManagement", () => {
   });
 
   it("requires at least one channel without sending a deletion the server rejects", async () => {
-    (global.fetch as Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ message: "Canal eliminado." }),
-    });
+    (global.fetch as Mock).mockResolvedValueOnce(rpcSuccess({ message: "Canal eliminado.", status: "deleted" }));
 
     const user = userEvent.setup();
     render(<TribeChannelManagement channels={channels} tribeSlug="matematica-pro" />);
@@ -450,7 +445,9 @@ describe("TribeChannelManagement", () => {
     await user.click(within(getChannelItem("Ronda")).getByRole("button", { name: "Eliminar" }));
     await user.click(await screen.findByRole("button", { name: "Eliminar canal" }));
     await waitFor(() => expect(screen.queryByDisplayValue("Ronda")).not.toBeInTheDocument());
-    expect((global.fetch as Mock).mock.calls[0][1].body).toBeUndefined();
+    expect((global.fetch as Mock).mock.calls[0][1].body).toBe(
+      JSON.stringify({ tribeSlug: "matematica-pro", channelId: "channel-ronda" })
+    );
 
     await user.click(within(getChannelItem("Recursos")).getByRole("button", { name: "Eliminar" }));
     expect(screen.getByText("La tribu necesita al menos un canal.")).toBeInTheDocument();
@@ -460,10 +457,7 @@ describe("TribeChannelManagement", () => {
   });
 
   it("preserves the draft instead of confirming a save without an updated channel", async () => {
-    (global.fetch as Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ message: "Canal actualizado." }),
-    });
+    (global.fetch as Mock).mockResolvedValueOnce(rpcSuccess({ message: "Canal actualizado.", status: "updated" }));
     const user = userEvent.setup();
     render(<TribeChannelManagement channels={channels} tribeSlug="matematica-pro" />);
 
@@ -479,10 +473,7 @@ describe("TribeChannelManagement", () => {
   });
 
   it("keeps the channel visible when deletion returns an unusable confirmation", async () => {
-    (global.fetch as Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({}),
-    });
+    (global.fetch as Mock).mockResolvedValueOnce(rpcSuccess({}));
     const user = userEvent.setup();
     render(<TribeChannelManagement channels={channels} tribeSlug="matematica-pro" />);
 
@@ -541,20 +532,17 @@ describe("TribeChannelManagement", () => {
     expect(screen.getByRole("button", { name: "Eliminar canal" })).toBeDisabled();
 
     await act(async () => {
-      resolveSave({
-        ok: true,
-        json: async () => ({
+      resolveSave(rpcSuccess({
           channel: { ...channels[0], name: "Ronda general" },
-          message: "Canal actualizado.",
-        }),
-      });
+          message: "Canal actualizado.", status: "updated",
+        }));
     });
 
     expect(screen.getByRole("button", { name: "Eliminar canal" })).toBeDisabled();
     expect(global.fetch).toHaveBeenCalledTimes(2);
 
     await act(async () => {
-      resolveDelete({ ok: true, json: async () => ({ message: "Canal eliminado." }) });
+      resolveDelete(rpcSuccess({ message: "Canal eliminado.", status: "deleted" }));
     });
 
     await waitFor(() => {
@@ -563,10 +551,7 @@ describe("TribeChannelManagement", () => {
   });
 
   it("titles the delete dialog with the saved name and returns focus to the list after deleting", async () => {
-    (global.fetch as Mock).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ message: "Canal eliminado." }),
-    });
+    (global.fetch as Mock).mockResolvedValueOnce(rpcSuccess({ message: "Canal eliminado.", status: "deleted" }));
     const user = userEvent.setup();
 
     render(

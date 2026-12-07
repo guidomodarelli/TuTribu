@@ -318,11 +318,18 @@ describe("personal invitation page workflow", () => {
   });
 
   it("should reconcile a reference from another document before issuing a new canje", async () => {
-    const data = fixture(); render(data.element());
-    const confirmation = screen.getByRole("checkbox", { name: /Confirmo que quiero usar esta invitación/i }); await waitFor(() => expect(confirmation).toBeEnabled());
-    const operationId = randomUUID(), personalScope = await createPersonalInvitationBrowserScope(data.token);
+    const data = fixture();
+    const operationId = randomUUID();
+    const personalScope = await createPersonalInvitationBrowserScope(data.token);
+
+    render(data.element());
+    const confirmation = screen.getByRole("checkbox", { name: /Confirmo que quiero usar esta invitación/i });
+    await waitFor(() => expect(confirmation).toBeEnabled());
     writePersonalInvitationSubmissionIntent({ viewerId: data.viewerId, slug: "synthetic-personal", personalScope, operationId });
-    fireEvent.click(confirmation); fireEvent.click(screen.getByRole("button", { name: "Confirmar invitación" }));
+    fireEvent.click(confirmation);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar invitación" }));
+    });
     await screen.findByRole("button", { name: "Consultar operación original" });
     expect(data.client.submit).not.toHaveBeenCalled(); expect(confirmation).not.toBeChecked();
   });

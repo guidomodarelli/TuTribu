@@ -1,8 +1,9 @@
 import { channelSaveResponseSchema } from "@/src/modules/messages/application/results/tribe-channel-public-dto-schemas";
+import { TRIBE_CHANNEL_MUTATION_STATUS } from "@/src/modules/messages/constants/message-round";
 import {
-  TRIBE_CHANNEL_MUTATION_STATUS,
-  TRIBE_CHANNEL_NAME,
-} from "@/src/modules/messages/constants/message-round";
+  TRIBE_CHANNEL_MUTATION_MESSAGE,
+  TRIBE_CHANNEL_UNAUTHORIZED_MESSAGE,
+} from "@/src/modules/messages/constants/tribe-channel-response";
 import { revalidateTribeRoundCache } from "@/src/modules/messages/infrastructure/cache/tribe-round-cache-revalidation";
 import {
   createRouteJsonResponse,
@@ -30,53 +31,41 @@ const CHANNEL_ROUTE_LOG = {
 } as const;
 
 const CHANNEL_ROUTE_RESPONSE = {
-  channelHasMessagesMessage: "Elegí otro canal para mover los mensajes.",
-  deleteSuccessMessage: "Canal eliminado.",
-  duplicateSlugMessage: "Ya existe un canal con ese nombre.",
-  forbiddenMessage: "No tenés permisos para gestionar canales.",
-  invalidChannelMessage: "El canal destino no pertenece a esta tribu.",
-  invalidNameMessage:
-    `Definí un nombre de hasta ${TRIBE_CHANNEL_NAME.maxLength} caracteres y elegí un ícono para el canal.`,
   invalidSortOrderMessage: "El orden del canal es inválido.",
-  lastChannelMessage: "La tribu necesita al menos un canal.",
-  movedAndDeletedMessage: "Canal eliminado y mensajes movidos.",
-  notFoundMessage: "No pudimos encontrar el canal.",
-  unauthorizedMessage: "Iniciá sesión para gestionar canales.",
   unexpectedDeleteMessage: "No pudimos eliminar el canal. Intentá de nuevo.",
   unexpectedUpdateMessage: "No pudimos actualizar el canal. Intentá de nuevo.",
-  updateSuccessMessage: "Canal actualizado.",
 } as const;
 
 /** Failure answers of the channel mutations (any other status is forbidden). */
 const CHANNEL_FAILURE_RESPONSE = {
   [TRIBE_CHANNEL_MUTATION_STATUS.channelHasMessages]: {
-    message: CHANNEL_ROUTE_RESPONSE.channelHasMessagesMessage,
+    message: TRIBE_CHANNEL_MUTATION_MESSAGE[TRIBE_CHANNEL_MUTATION_STATUS.channelHasMessages],
     status: HTTP_STATUS.badRequest,
   },
   [TRIBE_CHANNEL_MUTATION_STATUS.duplicateSlug]: {
-    message: CHANNEL_ROUTE_RESPONSE.duplicateSlugMessage,
+    message: TRIBE_CHANNEL_MUTATION_MESSAGE[TRIBE_CHANNEL_MUTATION_STATUS.duplicateSlug],
     status: HTTP_STATUS.badRequest,
   },
   [TRIBE_CHANNEL_MUTATION_STATUS.invalidChannel]: {
-    message: CHANNEL_ROUTE_RESPONSE.invalidChannelMessage,
+    message: TRIBE_CHANNEL_MUTATION_MESSAGE[TRIBE_CHANNEL_MUTATION_STATUS.invalidChannel],
     status: HTTP_STATUS.badRequest,
   },
   [TRIBE_CHANNEL_MUTATION_STATUS.invalidName]: {
-    message: CHANNEL_ROUTE_RESPONSE.invalidNameMessage,
+    message: TRIBE_CHANNEL_MUTATION_MESSAGE[TRIBE_CHANNEL_MUTATION_STATUS.invalidName],
     status: HTTP_STATUS.badRequest,
   },
   [TRIBE_CHANNEL_MUTATION_STATUS.lastChannel]: {
-    message: CHANNEL_ROUTE_RESPONSE.lastChannelMessage,
+    message: TRIBE_CHANNEL_MUTATION_MESSAGE[TRIBE_CHANNEL_MUTATION_STATUS.lastChannel],
     status: HTTP_STATUS.badRequest,
   },
   [TRIBE_CHANNEL_MUTATION_STATUS.notFound]: {
-    message: CHANNEL_ROUTE_RESPONSE.notFoundMessage,
+    message: TRIBE_CHANNEL_MUTATION_MESSAGE[TRIBE_CHANNEL_MUTATION_STATUS.notFound],
     status: HTTP_STATUS.notFound,
   },
 } satisfies Partial<Record<string, StatusMessage>>;
 
 const CHANNEL_FORBIDDEN_RESPONSE = {
-  message: CHANNEL_ROUTE_RESPONSE.forbiddenMessage,
+  message: TRIBE_CHANNEL_MUTATION_MESSAGE[TRIBE_CHANNEL_MUTATION_STATUS.forbidden],
   status: HTTP_STATUS.forbidden,
 } satisfies StatusMessage;
 
@@ -118,7 +107,7 @@ function createPatchResultResponse(result: UpdateTribeChannelResult, slug: strin
     return createRouteJsonResponse(
       channelSaveResponseSchema.parse({
         channel: result.channel,
-        message: CHANNEL_ROUTE_RESPONSE.updateSuccessMessage,
+        message: TRIBE_CHANNEL_MUTATION_MESSAGE[TRIBE_CHANNEL_MUTATION_STATUS.updated],
       }),
       HTTP_STATUS.ok
     );
@@ -134,7 +123,7 @@ function createPatchResultResponse(result: UpdateTribeChannelResult, slug: strin
 const MEMBER_ROUTE_SCOPE = {
   feature: CHANNEL_ROUTE_LOG.feature,
   operation: CHANNEL_ROUTE_LOG.operation,
-  unauthorizedMessage: CHANNEL_ROUTE_RESPONSE.unauthorizedMessage,
+  unauthorizedMessage: TRIBE_CHANNEL_UNAUTHORIZED_MESSAGE,
 } as const;
 
 export async function PATCH(
@@ -184,7 +173,7 @@ function createDeleteResultResponse(result: DeleteTribeChannelResult, slug: stri
     revalidateTribeRoundCache(slug);
 
     return createRouteJsonResponse(
-      { message: CHANNEL_ROUTE_RESPONSE.deleteSuccessMessage },
+      { message: TRIBE_CHANNEL_MUTATION_MESSAGE[TRIBE_CHANNEL_MUTATION_STATUS.deleted] },
       HTTP_STATUS.ok
     );
   }
@@ -193,7 +182,7 @@ function createDeleteResultResponse(result: DeleteTribeChannelResult, slug: stri
     revalidateTribeRoundCache(slug);
 
     return createRouteJsonResponse(
-      { message: CHANNEL_ROUTE_RESPONSE.movedAndDeletedMessage },
+      { message: TRIBE_CHANNEL_MUTATION_MESSAGE[TRIBE_CHANNEL_MUTATION_STATUS.movedAndDeleted] },
       HTTP_STATUS.ok
     );
   }

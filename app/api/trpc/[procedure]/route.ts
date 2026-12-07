@@ -1,5 +1,6 @@
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 
+import { revalidateTribeRoundCache } from "@/src/modules/messages/infrastructure/cache/tribe-round-cache-revalidation";
 import { hasAllowedRequestOrigin } from "@/src/modules/shared/infrastructure/http/has-allowed-request-origin";
 import { appRouter } from "@/app/api/trpc/router";
 import { ROUTES } from "@/src/constants/routes";
@@ -36,6 +37,8 @@ function handleTrpcRequest(request: Request) {
         originAllowed: hasAllowedRequestOrigin(request),
         tribes: modules.tribes.useCases,
         notifications: modules.notifications.useCases,
+        channels: modules.messages.useCases,
+        revalidateChannels: revalidateTribeRoundCache,
       };
     },
     onError({ error, path }) {
