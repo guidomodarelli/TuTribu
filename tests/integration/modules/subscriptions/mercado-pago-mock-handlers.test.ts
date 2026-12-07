@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { getResponse } from "msw";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createMercadoPagoPendingPreapprovalSubscription,
@@ -27,25 +27,31 @@ const ACCESS_TOKEN = "mock-seller-access-token";
 const TRIBE_RETURN_URL = "https://dev.tutribu.app/mi-tribu";
 
 describe("Mercado Pago development mock handlers", () => {
-  const server = setupServer();
+  let handlers: ReturnType<typeof createMercadoPagoMockHandlers>;
   const previousEnvironment = {
     BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
     MERCADO_PAGO_CLIENT_ID: process.env.MERCADO_PAGO_CLIENT_ID,
     MERCADO_PAGO_CLIENT_SECRET: process.env.MERCADO_PAGO_CLIENT_SECRET,
   };
 
-  beforeAll(() => {
-    server.listen({ onUnhandledFrame: "error" });
-  });
-
   beforeEach(() => {
     process.env.BETTER_AUTH_URL = "https://dev.tutribu.app";
     process.env.MERCADO_PAGO_CLIENT_ID = "mock-client-id";
     process.env.MERCADO_PAGO_CLIENT_SECRET = "mock-client-secret";
-    server.resetHandlers(...createMercadoPagoMockHandlers());
+    handlers = createMercadoPagoMockHandlers();
+    // Run the real MSW handlers at the fetch boundary so provider traffic never leaves the test.
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const response = await getResponse(handlers, request);
+      if (!response) {
+        throw new Error(`Mercado Pago test handler missing for ${request.method} ${new URL(request.url).pathname}`);
+      }
+      return response;
+    });
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     for (const [name, value] of Object.entries(previousEnvironment)) {
       if (value === undefined) {
         delete process.env[name];
@@ -53,10 +59,6 @@ describe("Mercado Pago development mock handlers", () => {
         process.env[name] = value;
       }
     }
-  });
-
-  afterAll(() => {
-    server.close();
   });
 
   it("connects a seller account through the OAuth code exchange and refresh", async () => {
@@ -162,9 +164,7 @@ describe("Mercado Pago development mock handlers", () => {
   });
 
   it("keeps an abandoned checkout pending and recoverable by its reservation", async () => {
-    server.resetHandlers(
-      ...createMercadoPagoMockHandlers({ checkoutStatus: "pending" })
-    );
+    handlers = createMercadoPagoMockHandlers({ checkoutStatus: "pending" });
     const checkout = await createMercadoPagoPendingPreapprovalSubscription({
       accessToken: ACCESS_TOKEN,
       amountCents: 1_500_00,
@@ -191,10 +191,8 @@ describe("Mercado Pago development mock handlers", () => {
   });
 
   it("lets the developer pick the abandoned checkout outcome from the environment", async () => {
-    server.resetHandlers(
-      ...createMercadoPagoMockHandlers(
-        resolveMercadoPagoMockOptions({ MOCK_MERCADO_PAGO_CHECKOUT_STATUS: "Pending" })
-      )
+    handlers = createMercadoPagoMockHandlers(
+      resolveMercadoPagoMockOptions({ MOCK_MERCADO_PAGO_CHECKOUT_STATUS: "Pending" })
     );
     const checkout = await createMercadoPagoPendingPreapprovalSubscription({
       accessToken: ACCESS_TOKEN,
@@ -321,9 +319,7 @@ describe("Mercado Pago development mock handlers", () => {
   });
 
   it("charges nothing while the checkout is abandoned", async () => {
-    server.resetHandlers(
-      ...createMercadoPagoMockHandlers({ checkoutStatus: "pending" })
-    );
+    handlers = createMercadoPagoMockHandlers({ checkoutStatus: "pending" });
     const checkout = await createMercadoPagoPendingPreapprovalSubscription({
       accessToken: ACCESS_TOKEN,
       amountCents: 1_500_00,

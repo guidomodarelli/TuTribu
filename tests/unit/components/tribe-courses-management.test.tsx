@@ -1194,7 +1194,7 @@ describe("TribeCoursesManagement optimistic CRUD", () => {
     await user.type(titleInput, "   ");
     await user.click(screen.getByRole("button", { name: "Crear" }));
 
-    expect(screen.getByRole("alert")).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("alert")).toBeVisible());
     expect(titleInput).toHaveAccessibleDescription(/Escribí un título\./);
     expect(titleInput).toHaveAttribute("aria-invalid", "true");
     expect(titleInput).toHaveFocus();

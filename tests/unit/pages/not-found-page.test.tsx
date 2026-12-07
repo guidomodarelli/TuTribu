@@ -1,3 +1,4 @@
+import "@/tests/support/next-link-prefetch-mock";
 import { vi, describe, it, expect, beforeEach, type Mock } from "vitest";
 import { AppUIProvider } from "@/components/providers/app-providers/app-ui-provider";
 import { screen } from "@testing-library/react";
@@ -16,23 +17,6 @@ const errorMock = vi.fn();
 
 vi.mock("next/headers", () => ({
   headers: vi.fn(),
-}));
-
-vi.mock("next/link.js", () => ({
-  __esModule: true,
-  default: ({
-    children,
-    href,
-    prefetch,
-  }: {
-    children: React.ReactNode;
-    href: string;
-    prefetch?: boolean;
-  }) => (
-    <a href={href} data-prefetch={String(prefetch)}>
-      {children}
-    </a>
-  ),
 }));
 
 vi.mock("@/src/modules/auth/setup", () => ({
