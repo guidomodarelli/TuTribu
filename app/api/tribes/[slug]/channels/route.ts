@@ -1,3 +1,4 @@
+import { channelSaveResponseSchema } from "@/src/modules/messages/application/results/tribe-channel-public-dto-schemas";
 import {
   TRIBE_CHANNEL_MUTATION_STATUS,
   TRIBE_CHANNEL_NAME,
@@ -187,10 +188,10 @@ function createPostResultResponse(
       revalidateTribeRoundCache(slug);
 
       return routeObservation.createJsonResponse(
-        {
+        channelSaveResponseSchema.parse({
           channel: result.channel,
           message: CHANNEL_ROUTE_RESPONSE.successMessage,
-        },
+        }),
         HTTP_STATUS.created,
         {
           message: CHANNEL_ROUTE_LOG.createSuccessMessage,

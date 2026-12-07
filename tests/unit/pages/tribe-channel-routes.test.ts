@@ -405,7 +405,7 @@ describe("Tribe channel routes", () => {
 
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toEqual({
-      message: "Elegí otro canal para mover las mensajes.",
+      message: "Elegí otro canal para mover los mensajes.",
     });
     expect(revalidateTag).not.toHaveBeenCalled();
   });

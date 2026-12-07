@@ -5,6 +5,8 @@ import { PlusIcon, Trash2Icon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { toast, Button, Dialog, DialogContent, Input, Select, AnimatedCount, AnimatedListItem, PresenceSwap } from "@golfo/ui";
 
+import { ChannelRequestError, submitChannelRequest } from "@/lib/messages/tribe-channel-api-client";
+import { channelMessageResponseSchema, channelSaveResponseSchema } from "@/src/modules/messages/application/results/tribe-channel-public-dto-schemas";
 import { ChannelEmojiPicker } from "@/components/tribe-round/channel-emoji-picker";
 import type { TribeChannelResult } from "@/src/modules/messages/application/results/tribe-round-result";
 import { TRIBE_CHANNEL_NAME } from "@/src/modules/messages/constants/message-round";
@@ -16,7 +18,6 @@ const CHANNEL_MANAGEMENT_COPY = {
     "Editá el ícono o el nombre y guardá cada canal. Al eliminar uno con mensajes, vas a elegir a qué canal moverlos.",
   configuredSectionTitle: "Canales configurados",
   createButton: "Crear canal",
-  createSuccess: "Canal creado.",
   createSectionDescription:
     "Elegí un ícono y un nombre. El canal nuevo aparece al final de la lista de la ronda.",
   createSectionTitle: "Nuevo canal",
@@ -26,22 +27,18 @@ const CHANNEL_MANAGEMENT_COPY = {
   deleteDialogDescription:
     "Si el canal tiene mensajes, elegí a qué canal moverlos antes de eliminarlo. Esta acción no se puede deshacer.",
   deleteDialogTitle: (channelName: string) => `¿Eliminar el canal ${channelName}?`,
-  deleteNoTargetHint:
-    "Es el único canal: no hay otro al que mover sus mensajes.",
-  deleteSuccess: "Canal eliminado.",
+  deleteNoTargetHint: "La tribu necesita al menos un canal.",
   emojiLabel: "Ícono",
   emptyState: "Todavía no hay canales configurados.",
   emptyStateHint: "Creá el primero con el formulario de arriba.",
   fallbackCreateError: "No pudimos crear el canal.",
   fallbackDeleteError: "No pudimos eliminar el canal.",
-  fallbackSaveError: "No pudimos guardar el canal.",
   fallbackUpdateError: "No pudimos actualizar el canal.",
   nameLabel: "Nombre",
   nameLimitDescription: `Máximo ${TRIBE_CHANNEL_NAME.maxLength} caracteres.`,
   namePlaceholder: "Nombre del canal",
   nameTooLongError: `Usá ${TRIBE_CHANNEL_NAME.maxLength} caracteres o menos.`,
   saveButton: "Guardar",
-  saveSuccess: "Canal actualizado.",
   sectionDescription:
     "Organizá la ronda en canales. Si un canal tiene mensajes, se moverán antes de eliminarlo.",
   sectionTitle: "Canales",
@@ -72,13 +69,11 @@ const CHANNEL_MANAGEMENT_ENDPOINT = {
 
 const CHANNEL_MANAGEMENT_FORM = {
   buttonType: "button",
-  contentTypeHeader: "Content-Type",
   deleteMethod: "DELETE",
   dangerVariant: "danger",
   ghostVariant: "ghost",
   groupRole: "group",
   iconSize: "sm",
-  jsonContentType: "application/json",
   messageMethod: "POST",
   secondaryVariant: "secondary",
   patchMethod: "PATCH",
@@ -106,35 +101,6 @@ type TribeChannelManagementProps = {
   channels: TribeChannelResult[];
   tribeSlug: string;
 };
-
-type ChannelResponse = {
-  channel?: TribeChannelResult;
-  message?: string;
-};
-
-async function submitChannelRequest(
-  url: string,
-  method: string,
-  body?: Record<string, string | number>
-): Promise<ChannelResponse> {
-  const response = await fetch(url, {
-    body: body ? JSON.stringify(body) : undefined,
-    headers: {
-      [CHANNEL_MANAGEMENT_FORM.contentTypeHeader]:
-        CHANNEL_MANAGEMENT_FORM.jsonContentType,
-    },
-    method,
-  });
-  const responseBody = (await response.json().catch(() => ({}))) as ChannelResponse;
-
-  if (!response.ok) {
-    throw new Error(
-      responseBody.message ?? CHANNEL_MANAGEMENT_COPY.fallbackSaveError
-    );
-  }
-
-  return responseBody;
-}
 
 function isValidChannelName(channelName: string): boolean {
   const normalizedChannelName = channelName.trim();
@@ -193,7 +159,7 @@ function toggleChannelPending(
  * @param fallbackMessage - Copy shown when the error carries no message.
  */
 function toastChannelRequestError(error: unknown, fallbackMessage: string) {
-  toast.error(error instanceof Error ? error.message : fallbackMessage);
+  toast.error(error instanceof ChannelRequestError && error.message ? error.message : fallbackMessage);
 }
 
 /**
@@ -313,6 +279,7 @@ function useChannelList(
       const response = await submitChannelRequest(
         CHANNEL_MANAGEMENT_ENDPOINT.channel(tribeSlug, channel.id),
         CHANNEL_MANAGEMENT_FORM.patchMethod,
+        channelSaveResponseSchema,
         {
           emoji: channel.emoji,
           name: channel.name,
@@ -320,8 +287,8 @@ function useChannelList(
         }
       );
 
-      replaceChannel(response.channel ?? channel);
-      toast.success(response.message ?? CHANNEL_MANAGEMENT_COPY.saveSuccess);
+      replaceChannel(response.channel);
+      toast.success(response.message);
     });
 
   const updateChannelDraft: ChannelListState["updateChannelDraft"] = (
@@ -389,19 +356,18 @@ function useCreateChannelForm(
       const response = await submitChannelRequest(
         CHANNEL_MANAGEMENT_ENDPOINT.channels(tribeSlug),
         CHANNEL_MANAGEMENT_FORM.messageMethod,
+        channelSaveResponseSchema,
         {
           emoji,
           name,
         }
       );
 
-      if (response.channel) {
-        onChannelCreated(response.channel);
-      }
+      onChannelCreated(response.channel);
 
       setEmoji("");
       setName("");
-      toast.success(response.message ?? CHANNEL_MANAGEMENT_COPY.createSuccess);
+      toast.success(response.message);
     } catch (error) {
       toastChannelRequestError(error, CHANNEL_MANAGEMENT_COPY.fallbackCreateError);
     } finally {
@@ -469,6 +435,7 @@ function useChannelDeletion(
       const response = await submitChannelRequest(
         CHANNEL_MANAGEMENT_ENDPOINT.channel(tribeSlug, channel.id),
         CHANNEL_MANAGEMENT_FORM.deleteMethod,
+        channelMessageResponseSchema,
         deleteTargetChannelId ? { targetChannelId: deleteTargetChannelId } : undefined
       );
 
@@ -476,7 +443,7 @@ function useChannelDeletion(
       wasChannelDeletedRef.current = true;
       setDeleteCandidateId(null);
       setDeleteTargetChannelId("");
-      toast.success(response.message ?? CHANNEL_MANAGEMENT_COPY.deleteSuccess);
+      toast.success(response.message);
     });
 
   const handleDeleteDialogChange = (open: boolean) => {
@@ -804,9 +771,9 @@ function DeleteChannelDialog({ deletion }: { deletion: ChannelDeletionState }) {
               {CHANNEL_MANAGEMENT_COPY.deleteCancelButton}
             </Button>
             <Button
-              disabled={isDeleteInProgress}
+              disabled={isDeleteInProgress || deleteTargetOptions.length === 0}
               onClick={() => {
-                if (deleteCandidate) {
+                if (deleteCandidate && deleteTargetOptions.length > 0) {
                   void deletion.handleDeleteChannel(deleteCandidate);
                 }
               }}

@@ -14,6 +14,7 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 ### Fixed
 
+- En Canales, TuTribu explica por qué no se puede eliminar el último canal y confirma los cambios solo cuando recibe una respuesta válida.
 - Si se cancela o falla la autorización de Mercado Pago, Precios muestra qué pasó y permite volver a intentar la conexión.
 
 - El catálogo de cursos muestra las acciones de gestión según tu permiso actual.
