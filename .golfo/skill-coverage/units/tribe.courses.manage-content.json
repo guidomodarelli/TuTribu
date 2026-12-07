@@ -37,31 +37,37 @@
   "dependsOn": [
     {
       "path": "src/modules/courses/setup.ts",
-      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "reason": "La ruta usa la raíz de composición de Cursos para gestionar el contenido.",
       "role": "server",
       "symbol": "buildCoursesModule"
     },
     {
       "path": "src/modules/courses/infrastructure/repositories/postgres-course-repository.ts",
-      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "reason": "Adaptador inyectado para guardar y eliminar cursos, módulos y lecciones.",
       "role": "server",
       "symbol": "PostgresCourseRepository"
     },
     {
+      "path": "src/modules/courses/infrastructure/repositories/r2-lesson-file-repository.ts",
+      "reason": "Adaptador inyectado para preparar y limpiar los archivos adjuntos de las lecciones.",
+      "role": "server",
+      "symbol": "R2LessonFileRepository"
+    },
+    {
       "path": "src/modules/auth/setup.ts",
-      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "reason": "Dependencia de autenticación inyectada por la raíz de composición.",
       "role": "server",
       "symbol": "buildAuthModule"
     },
     {
       "path": "src/modules/auth/infrastructure/repositories/better-auth-session-repository.ts",
-      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "reason": "Dependencia de autenticación inyectada por la raíz de composición.",
       "role": "server",
       "symbol": "BetterAuthSessionRepository"
     },
     {
       "path": "src/modules/auth/infrastructure/composition/authenticated-account-provider.ts",
-      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "reason": "Dependencia de autenticación inyectada por la raíz de composición.",
       "role": "server",
       "symbol": "createRequestAuthenticatedAccountProvider"
     }
