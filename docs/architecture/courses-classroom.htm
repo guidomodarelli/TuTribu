@@ -123,5 +123,6 @@ code{font-family:'DM Mono',monospace;background:#f0ede6;padding:1px 5px;border-r
 </div>
 <p>La pantalla de Cursos usa <code>courses.comments.list</code>, <code>courses.comments.create</code> y <code>courses.comments.remove</code> por tRPC. El hilo se valida para la lección solicitada. La publicación retorna el comentario guardado y el borrado confirma el identificador eliminado. Las rutas HTTP anteriores conservan su formato, y sus respuestas de lectura y publicación usan los mismos esquemas.</p>
 <p><code>courses.setLessonCompletion</code> recibe el estado deseado de la lección y devuelve el identificador de la lección y el estado persistido. La interfaz aplica el cambio de forma optimista y lo revierte si falta una confirmación para la lección y el estado enviados. La ruta HTTP anterior sigue disponible con su formato habitual.</p>
+<p>La gestión de cursos, módulos y lecciones usa esquemas públicos compartidos para las confirmaciones de alta y edición. Cada borrado incluye el identificador del contenido eliminado. Las pantallas optimistas conservan el borrador o restauran la fila si falta una confirmación válida para la entidad solicitada.</p>
 </body>
 </html>

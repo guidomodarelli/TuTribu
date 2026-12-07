@@ -1,3 +1,7 @@
+import {
+  removedCourseContentResponseSchema,
+  savedCourseModuleResponseSchema,
+} from "@/src/modules/courses/application/results/course-content-mutation-public-dto-schemas";
 import { COURSE_MUTATION_STATUS } from "@/src/modules/courses/constants/courses";
 import {
   COURSE_ROUTE_FIELD,
@@ -58,10 +62,10 @@ export async function PATCH(request: Request, context: CourseModuleRouteContext)
 
       if (result.status === COURSE_MUTATION_STATUS.updated) {
         return createJsonResponse(
-          {
+          savedCourseModuleResponseSchema.parse({
             courseModule: result.courseModule,
             message: COURSE_ROUTE_RESPONSE.updateSuccessMessage,
-          },
+          }),
           HTTP_STATUS.ok
         );
       }
@@ -95,7 +99,10 @@ export async function DELETE(request: Request, context: CourseModuleRouteContext
 
       if (result.status === COURSE_MUTATION_STATUS.deleted) {
         return createJsonResponse(
-          { message: COURSE_ROUTE_RESPONSE.deleteSuccessMessage },
+          removedCourseContentResponseSchema.parse({
+            deletedId: courseModuleId,
+            message: COURSE_ROUTE_RESPONSE.deleteSuccessMessage,
+          }),
           HTTP_STATUS.ok
         );
       }
