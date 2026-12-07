@@ -68,6 +68,7 @@ code{font-family:'DM Mono',monospace;background:#f0ede6;padding:1px 5px;border-r
   <div class="section-num">03</div>
   <div class="section-title">Publicar y reaccionar sin duplicar ni invertir</div>
   <p>La ruta de reserva de imágenes y el compositor validan <code>messageImageUploadReservationSchema</code> antes de transferir el archivo. El servidor confirma los identificadores del adjunto y del proveedor y el destino HTTPS. Una reserva sin confirmar mantiene la imagen en el borrador con error de subida.</p>
+  <p>Al fijar o desfijar un mensaje, el compositor envía el estado deseado en <code>POST /api/tribes/[slug]/messages/[messageId]/pin</code>. Si se pierde la respuesta, reenvía ese estado una vez. El repositorio serializa los cambios por tribu y conserva la fecha de un pin existente. La solicitud sin cuerpo conserva el cambio de estado histórico.</p>
   <p>Publicar y dar Me gusta son optimistas en el cliente, pero el servidor decide el resultado. Una respuesta perdida no prueba que la escritura falló, así que los dos contratos son idempotentes.</p>
   <table>
     <tr><th>Aspecto</th><th>Decisión</th></tr>

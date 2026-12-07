@@ -30,6 +30,13 @@ import { VIDEO_PROVIDER } from "@/src/modules/shared/domain/value-objects/video-
 const instantSchema = z.iso.datetime({ offset: true });
 const countSchema = z.int().nonnegative();
 
+/** Confirmation of an explicit or legacy change to a Fogón message pin. */
+export const messagePinResponseSchema = z.object({
+  isPinned: z.boolean(),
+  message: z.string().min(1).optional(),
+  pinnedAt: instantSchema.nullable(),
+});
+
 const tribeRoundAuthorSchema = z.object({
   avatarFallback: z.string(),
   id: z.string().min(1),

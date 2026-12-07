@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { vi, describe, it, expect } from "vitest";
 import { PostgresMessageMutationRepository } from "@/src/modules/messages/infrastructure/repositories/postgres-message-mutation-repository";
 
@@ -641,6 +642,46 @@ describe("PostgresMessageMutationRepository", () => {
     });
   });
 
+  it("keeps the existing pin and timestamp when the client retries the same desired state", async () => {
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            can_pin: true,
+            is_pinned: true,
+            message_id: "message-1",
+            tribe_id: "tribe-1",
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [{ lock_key: "1" }] })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            pinned_at: "2026-04-26T13:00:00.000Z",
+          },
+        ],
+      });
+    const repository = new PostgresMessageMutationRepository(async (callback) =>
+      callback({ execute } as never)
+    );
+
+    await expect(
+      repository.togglePin({
+        messageId: "message-1",
+        pinned: true,
+        tribeSlug: "matematica-pro",
+        userId: "leader-2",
+      })
+    ).resolves.toEqual({
+      isPinned: true,
+      pinnedAt: "2026-04-26T13:00:00.000Z",
+      status: "pinned" as const,
+    });
+    expect(execute).toHaveBeenCalledTimes(3);
+  });
+
   it("unpins an already pinned message", async () => {
     const execute = vi
       .fn()
@@ -654,6 +695,7 @@ describe("PostgresMessageMutationRepository", () => {
           },
         ],
       })
+      .mockResolvedValueOnce({ rows: [{ lock_key: "1" }] })
       .mockResolvedValueOnce({ rows: [{ id: "message-1" }] });
     const repository = new PostgresMessageMutationRepository(async (callback) =>
       callback({ execute } as never)

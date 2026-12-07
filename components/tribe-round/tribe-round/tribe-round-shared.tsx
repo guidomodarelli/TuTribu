@@ -576,12 +576,6 @@ export type ToggleLikeResponse = {
   message?: string;
 };
 
-export type TogglePinResponse = {
-  isPinned?: boolean;
-  message?: string;
-  pinnedAt?: string | null;
-};
-
 export type UpdateCreatedAtResponse = {
   createdAt?: string;
   message?: string;
@@ -847,14 +841,21 @@ async function readApiErrorMessage(response: Response): Promise<string | null> {
  * Reads the JSON body of a tribe round API answer.
  * @param response - API answer.
  * @returns The parsed body (an empty object when it is not JSON).
- * @throws {Error} With the API message, or the status text, when the request failed.
+ * @throws {Error} With the API message or status text for an HTTP failure, or the original body read failure.
  */
 async function readJsonResponse<ResponseBody>(response: Response): Promise<ResponseBody> {
   if (!response.ok) {
     throw new Error((await readApiErrorMessage(response)) ?? response.statusText);
   }
 
-  return (await response.json().catch(() => ({}))) as ResponseBody;
+  const body: unknown = await response.json().catch((error: unknown) => {
+    if (error instanceof SyntaxError) {
+      return {};
+    }
+
+    throw error;
+  });
+  return body as ResponseBody;
 }
 
 export async function submitJsonRequest<ResponseBody>(
