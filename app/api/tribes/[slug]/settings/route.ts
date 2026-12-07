@@ -1,3 +1,5 @@
+import { tribeIdentitySaveResponseSchema } from "@/src/modules/tribes/application/results/tribe-identity-public-dto-schemas";
+import { tribeIdentityPutSchema } from "@/src/modules/tribes/infrastructure/api/schemas/tribe-identity-request-schema";
 import { TRIBE_IMAGE_SAVE_STATUS } from "@/src/modules/tribes/constants/tribe-images";
 import { revalidateTribeStoryAboutCache } from "@/src/modules/tribes/infrastructure/cache/tribe-story-about-cache-revalidation";
 import {
@@ -6,7 +8,6 @@ import {
   type TribeRouteContext,
 } from "@/app/api/member-route-scope";
 import { HTTP_STATUS } from "@/app/api/route-http-status";
-import { isHttpUrl, readPayloadObjectBody, readTrimmedText } from "@/app/api/request-body-fields";
 
 const SETTINGS_ROUTE_LOG = {
   feature: "tribes",
@@ -32,6 +33,12 @@ const MEMBER_ROUTE_SCOPE = {
   unauthorizedMessage: SETTINGS_ROUTE_RESPONSE.unauthorizedMessage,
 } as const;
 
+function identityValidationMessage(field: PropertyKey | undefined): string {
+  if (field === "logoUrl") return SETTINGS_ROUTE_RESPONSE.invalidLogoUrlMessage;
+  if (field === "coverUrl") return SETTINGS_ROUTE_RESPONSE.invalidCoverUrlMessage;
+  return SETTINGS_ROUTE_RESPONSE.invalidBodyMessage;
+}
+
 /**
  * Saves the tribe visual identity (logo and cover). Authorization is enforced
  * by the leader-guarded definer behind the repository, so a non-leader request
@@ -52,36 +59,18 @@ export async function PUT(
       responseMessage: SETTINGS_ROUTE_RESPONSE.unexpectedSaveMessage,
     },
     async ({ modules }) => {
-      const parsedBody = await readPayloadObjectBody(request);
+      const input = tribeIdentityPutSchema.safeParse(await request.json().catch(() => null));
 
-      if (!parsedBody) {
+      if (!input.success) {
+        const field = input.error.issues[0]?.path[0];
         return createRouteJsonResponse(
-          { message: SETTINGS_ROUTE_RESPONSE.invalidBodyMessage },
-          HTTP_STATUS.badRequest
-        );
-      }
-
-      const logoUrl = readTrimmedText(parsedBody.logoUrl);
-
-      if (logoUrl && !isHttpUrl(logoUrl)) {
-        return createRouteJsonResponse(
-          { message: SETTINGS_ROUTE_RESPONSE.invalidLogoUrlMessage },
-          HTTP_STATUS.badRequest
-        );
-      }
-
-      const coverUrl = readTrimmedText(parsedBody.coverUrl);
-
-      if (coverUrl && !isHttpUrl(coverUrl)) {
-        return createRouteJsonResponse(
-          { message: SETTINGS_ROUTE_RESPONSE.invalidCoverUrlMessage },
+          { message: identityValidationMessage(field) },
           HTTP_STATUS.badRequest
         );
       }
 
       const result = await modules.tribes.useCases.saveTribeIdentity({
-        coverUrl,
-        logoUrl,
+        ...input.data,
         tribeSlug: slug,
       });
 
@@ -89,10 +78,10 @@ export async function PUT(
         revalidateTribeStoryAboutCache(slug);
 
         return createRouteJsonResponse(
-          {
+          tribeIdentitySaveResponseSchema.parse({
             identity: result.identity,
             message: SETTINGS_ROUTE_RESPONSE.savedMessage,
-          },
+          }),
           HTTP_STATUS.ok
         );
       }

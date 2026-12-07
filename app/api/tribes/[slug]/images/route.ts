@@ -1,3 +1,4 @@
+import { tribeImageReservationSchema } from "@/src/modules/tribes/application/results/tribe-identity-public-dto-schemas";
 import { TRIBE_IMAGE_UPLOAD_STATUS } from "@/src/modules/tribes/constants/tribe-images";
 import {
   createRouteJsonResponse,
@@ -47,11 +48,7 @@ export async function POST(
       switch (result.status) {
         case TRIBE_IMAGE_UPLOAD_STATUS.created:
           return createRouteJsonResponse(
-            {
-              deliveryUrl: result.deliveryUrl,
-              imageId: result.imageId,
-              uploadUrl: result.uploadUrl,
-            },
+            tribeImageReservationSchema.parse(result),
             HTTP_STATUS.created
           );
         case TRIBE_IMAGE_UPLOAD_STATUS.forbidden:
