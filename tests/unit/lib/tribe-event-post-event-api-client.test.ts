@@ -44,11 +44,27 @@ describe("tribe event post-event API client", () => {
   });
 
   it("treats a comment that is already gone as deleted", async () => {
-    mockResponse({ message: "No encontramos ese comentario." }, false, 404);
+    mockResponse({ message: "No encontramos ese comentario.", status: "not_found" }, false, 404);
 
     await expect(
       deleteTribeEventCommentRequest({ commentId: "c1", tribeSlug: "matematica-pro" })
     ).resolves.toEqual({ isAlreadyGone: true, isSuccess: true, message: null });
+  });
+
+  it("removes a comment when the route confirms deletion", async () => {
+    mockResponse({ message: "Comentario eliminado.", status: "comment_deleted" });
+
+    await expect(
+      deleteTribeEventCommentRequest({ commentId: "c1", tribeSlug: "matematica-pro" })
+    ).resolves.toEqual({ isAlreadyGone: false, isSuccess: true, message: null });
+  });
+
+  it.each([200, 404])("keeps the comment when HTTP %s has no deletion confirmation", async (status) => {
+    mockResponse({ message: "La solicitud no pudo confirmarse." }, status === 200, status);
+
+    await expect(
+      deleteTribeEventCommentRequest({ commentId: "c1", tribeSlug: "matematica-pro" })
+    ).resolves.toEqual({ isAlreadyGone: false, isSuccess: false, message: null });
   });
 
   it("rejects a conversion answer whose lesson link is not internal", async () => {

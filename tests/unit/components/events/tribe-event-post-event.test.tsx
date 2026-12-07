@@ -921,7 +921,7 @@ describe("TribeEventOccurrenceActivity", () => {
 
   it("publishes and deletes conversation comments without reloading", async () => {
     mockApi({
-      [`DELETE /events/comments/${COMMENT_ID}`]: () => ({ body: { message: "Comentario eliminado." } }),
+      [`DELETE /events/comments/${COMMENT_ID}`]: () => ({ body: { message: "Comentario eliminado.", status: "comment_deleted" } }),
       [`GET /events/${EVENT_ID}/comments`]: conversationHandler,
       [`GET /events/${EVENT_ID}/post-event`]: () => ({ body: { postEvent: buildPostEvent() } }),
       [`POST /events/${EVENT_ID}/comments`]: () => ({
@@ -1006,7 +1006,7 @@ describe("TribeEventOccurrenceActivity", () => {
         new Promise<RouteResponse>((resolve) => {
           settleDelete = () => {
             isCommentDeleted = true;
-            resolve({ body: { message: "Comentario eliminado." } });
+            resolve({ body: { message: "Comentario eliminado.", status: "comment_deleted" } });
           };
         }),
       [`GET /events/${EVENT_ID}/comments`]: () =>

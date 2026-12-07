@@ -405,6 +405,20 @@ describe("post-event routes", () => {
       expect.objectContaining({ clientRequestId: CLIENT_REQUEST_ID, content: "¿Suben las slides?" })
     );
     expect(deleted.status).toBe(404);
+    expect(await deleted.json()).toEqual({ message: expect.any(String), status: "not_found" });
+
+    eventUseCases.deleteTribeEventOccurrenceComment.mockResolvedValue({ status: "comment_deleted" });
+
+    const confirmedDeletion = await DELETE_COMMENT(
+      buildRequest(`https://tutribu.example.com/api/tribes/${TRIBE_SLUG}/events/comments/${COMMENT_ID}`),
+      { params: Promise.resolve({ commentId: COMMENT_ID, slug: TRIBE_SLUG }) }
+    );
+
+    expect(confirmedDeletion.status).toBe(200);
+    expect(await confirmedDeletion.json()).toEqual({
+      message: "Comentario eliminado.",
+      status: "comment_deleted",
+    });
   });
 
   it("rejects an empty comment", async () => {
