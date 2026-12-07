@@ -4,6 +4,7 @@
  * @module tribe-subscription-price-current-route
  */
 
+import { CURRENT_SUBSCRIPTION_PRICE_COPY } from "@/src/modules/subscriptions/constants/current-subscription-price";
 import { TRIBE_SUBSCRIPTION_PRICE_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import {
   createRouteJsonResponse,
@@ -19,11 +20,8 @@ const CURRENT_PRICE_ROUTE_LOG = {
 } as const;
 
 const CURRENT_PRICE_ROUTE_RESPONSE = {
-  forbiddenMessage: "No tenés permisos para gestionar precios.",
-  notFoundMessage: "No pudimos encontrar el precio.",
-  successMessage: "Precio marcado como actual.",
-  unauthorizedMessage: "Iniciá sesión para gestionar precios.",
-  unexpectedMessage: "No pudimos marcar el precio como actual. Intentá de nuevo.",
+  unauthorizedMessage: CURRENT_SUBSCRIPTION_PRICE_COPY.unauthorized,
+  unexpectedMessage: CURRENT_SUBSCRIPTION_PRICE_COPY.unexpected,
 } as const;
 
 export async function POST(
@@ -45,14 +43,14 @@ export async function POST(
         case TRIBE_SUBSCRIPTION_PRICE_STATUS.current:
           return createRouteJsonResponse(
             {
-              message: CURRENT_PRICE_ROUTE_RESPONSE.successMessage,
+              message: CURRENT_SUBSCRIPTION_PRICE_COPY.updated,
               price: result.price,
             },
             HTTP_STATUS.ok
           );
         case TRIBE_SUBSCRIPTION_PRICE_STATUS.notFound:
           return createRouteJsonResponse(
-            { message: CURRENT_PRICE_ROUTE_RESPONSE.notFoundMessage },
+            { message: CURRENT_SUBSCRIPTION_PRICE_COPY.notFound },
             HTTP_STATUS.notFound
           );
         case TRIBE_SUBSCRIPTION_PRICE_STATUS.forbidden:
@@ -68,7 +66,7 @@ export async function POST(
         case TRIBE_SUBSCRIPTION_PRICE_STATUS.updated:
         default:
           return createRouteJsonResponse(
-            { message: CURRENT_PRICE_ROUTE_RESPONSE.forbiddenMessage },
+            { message: CURRENT_SUBSCRIPTION_PRICE_COPY.forbidden },
             HTTP_STATUS.forbidden
           );
       }

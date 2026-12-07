@@ -528,6 +528,25 @@ describe("PostgresTribeSubscriptionPriceRepository", () => {
     });
   });
 
+  it("returns the academy product when marking its price as current", async () => {
+    const execute = vi.fn<(...args: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>>()
+      .mockResolvedValueOnce({
+        rows: [createSubscriptionPriceRow({ is_current: false, product_key: "academy" })],
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [createSubscriptionPriceRow()] });
+    const repository = createRepository(execute);
+
+    await expect(repository.makeCurrent({
+      priceId: "price-1",
+      tribeSlug: "matematica-pro",
+    })).resolves.toMatchObject({
+      price: { id: "price-1", isCurrent: true, productKey: "academy" },
+      status: TRIBE_SUBSCRIPTION_PRICE_STATUS.current,
+    });
+    expect(execute).toHaveBeenCalledTimes(3);
+  });
+
   it(
     "clears the free-join flag while marking a paid price as current",
     async () => {

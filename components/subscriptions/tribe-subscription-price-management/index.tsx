@@ -42,10 +42,9 @@ import type {
   TribeMercadoPagoAccountResult,
   TribeSubscriptionPriceResult,
 } from "@/src/modules/subscriptions/application/results/tribe-subscription-price-result";
-import {
-  AccountLabelRequestError,
-  updateMercadoPagoAccountLabelRequest,
-} from "@/lib/subscriptions/mercado-pago-account-label-api-client";
+import { SubscriptionMutationRequestError } from "@/lib/subscriptions/confirmed-subscription-mutation";
+import { selectCurrentSubscriptionPriceRequest } from "@/lib/subscriptions/current-subscription-price-api-client";
+import { updateMercadoPagoAccountLabelRequest } from "@/lib/subscriptions/mercado-pago-account-label-api-client";
 import { MERCADO_PAGO_ACCOUNT_LABEL_COPY } from "@/src/modules/subscriptions/constants/mercado-pago-account-label";
 import { MERCADO_PAGO_CONNECTION_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import type { TribeInvitationListItemResult } from "@/src/modules/tribes/application/results/tribe-invitation-result";
@@ -179,7 +178,6 @@ const PRICE_MANAGEMENT_ROUTE = {
   connectSegment: "/mercado-pago/oauth/start",
   freeJoinMakeCurrentSegment: "/free-join/make-current",
   openFreeJoinSegment: "/free-join/open",
-  makeCurrentSegment: "/make-current",
   pricesSegment: "/subscriptions/prices",
   subscriberDiagnosticsReconcileSegment:
     "/subscriptions/subscriber-diagnostics/reconcile",
@@ -1414,7 +1412,7 @@ function createAccountLabelHandlers({
       toast.success(message);
     } catch (error) {
       toast.error(
-        error instanceof AccountLabelRequestError
+        error instanceof SubscriptionMutationRequestError
           ? error.message
           : MERCADO_PAGO_ACCOUNT_LABEL_COPY.unexpected
       );
@@ -1687,7 +1685,7 @@ function removeDeletedPrice(
  * @returns Make current and delete handlers.
  */
 function createPriceLifecycleHandlers(options: PriceRowActionOptions) {
-  const { applyPriceMutationResponse, isSelectedAccountMismatch, setPendingAction, tribeSlug } = options;
+  const { isSelectedAccountMismatch, setPendingAction, tribeSlug } = options;
 
   /**
    * Lifecycle changes only apply to prices of the selected payment account.
@@ -1704,23 +1702,6 @@ function createPriceLifecycleHandlers(options: PriceRowActionOptions) {
 
     return true;
   };
-  /**
-   * Sends a lifecycle request and applies the price the API returns, if any.
-   *
-   * @param endpoint - Price endpoint.
-   * @param method - HTTP method.
-   * @returns The API answer.
-   */
-  const submitLifecycleRequest = async (endpoint: string, method: string) => {
-    const response = await submitPriceRequest(endpoint, method);
-
-    if (response.price) {
-      applyPriceMutationResponse(response.price);
-    }
-
-    return response;
-  };
-
   const handleMakeCurrent = async (price: TribeSubscriptionPriceResult) => {
     if (!canChangePrice(price)) {
       return;
@@ -1729,17 +1710,29 @@ function createPriceLifecycleHandlers(options: PriceRowActionOptions) {
     setPendingAction(price.id);
 
     try {
-      const response = await submitLifecycleRequest(
-        buildPriceEndpoint(tribeSlug, price.id) +
-          PRICE_MANAGEMENT_ROUTE.makeCurrentSegment,
-        PRICE_MANAGEMENT_REQUEST.postMethod
-      );
+      const response = await selectCurrentSubscriptionPriceRequest({ priceId: price.id, tribeSlug });
+      options.setPriceItems((currentPrices) => {
+        const savedPrice = currentPrices.find((item) => item.id === price.id);
 
-      options.setIsFreeJoinCurrent(false);
+        return savedPrice
+          ? applyPriceToList(currentPrices, {
+              ...savedPrice,
+              isCurrent: response.price.isCurrent,
+              productKey: response.price.productKey,
+            })
+          : currentPrices;
+      });
+      if (response.price.productKey === PRICE_PRODUCT.membership) {
+        options.setIsFreeJoinCurrent(false);
+      }
 
-      toast.success(response.message ?? PRICE_MANAGEMENT_COPY.makeCurrentButton);
+      toast.success(response.message);
     } catch (error) {
-      toast.error(readErrorMessage(error, PRICE_MANAGEMENT_COPY.fallbackMakeCurrentError));
+      toast.error(
+        error instanceof SubscriptionMutationRequestError
+          ? error.message
+          : PRICE_MANAGEMENT_COPY.fallbackMakeCurrentError
+      );
     } finally {
       setPendingAction(null);
     }
@@ -1758,7 +1751,7 @@ function createPriceLifecycleHandlers(options: PriceRowActionOptions) {
     setPendingAction(price.id);
 
     try {
-      const response = await submitLifecycleRequest(
+      const response = await submitPriceRequest(
         buildPriceEndpoint(tribeSlug, price.id),
         PRICE_MANAGEMENT_REQUEST.deleteMethod
       );
