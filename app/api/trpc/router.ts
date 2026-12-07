@@ -119,13 +119,30 @@ const INVITATION_ERROR_CODE: Partial<Record<
   [TRIBE_INVITATION_STATUS.planUnavailable]: "CONFLICT",
 };
 
+type InvitationEditFailureCode = Exclude<
+  TribeInvitationSubscriptionAssociationUpdateResult,
+  { status: typeof TRIBE_INVITATION_STATUS.updated }
+>["status"];
+
+/** Keeps the business rejection available to the server diagnostic boundary. */
+class InvitationEditError extends Error {
+  override name = "InvitationEditError";
+
+  constructor(readonly code: InvitationEditFailureCode) {
+    super("Tribe invitation edit was rejected");
+  }
+}
+
 /** Returns the saved row or translates an edit rejection to its transport status. */
 function confirmInvitationEdit(
   result: TribeInvitationSubscriptionAssociationUpdateResult,
   message: string
 ) {
   if (result.status !== TRIBE_INVITATION_STATUS.updated) {
-    throw new TRPCError({ code: INVITATION_ERROR_CODE[result.status] ?? "INTERNAL_SERVER_ERROR" });
+    throw new TRPCError({
+      code: INVITATION_ERROR_CODE[result.status] ?? "INTERNAL_SERVER_ERROR",
+      cause: new InvitationEditError(result.status),
+    });
   }
   return { invitation: result.invitation, message };
 }

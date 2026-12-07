@@ -311,6 +311,24 @@ describe("invitation editing RPC", () => {
     });
   });
 
+  it("keeps a rejected edit's domain reason in the server diagnostic chain", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://tutribu.example.test");
+    const { client, observeFailure } = setupRpc({
+      tribes: { updateTribeInvitationSubscriptionAssociation: async () => ({ status: "invalid" }) },
+    });
+
+    await expect(client.invitations.editPlan.mutate({
+      ...input,
+      subscriptionAssociation: { type: "current" },
+    })).rejects.toMatchObject({
+      data: { code: "BAD_REQUEST", httpStatus: 400 },
+      message: "El plan elegido no es válido para esta invitación. Refrescá y volvé a intentar.",
+    });
+    expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
+      { name: "InvitationEditError", code: "invalid" },
+    ]));
+  });
+
   it("rejects incomplete referral metadata before the write", async () => {
     const updateTribeInvitationReferralMetadata = vi.fn<
       TrpcRequestContext["tribes"]["updateTribeInvitationReferralMetadata"]
