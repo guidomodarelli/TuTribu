@@ -8,6 +8,7 @@ import { Button, DropdownMenu, WhatsappIcon, buttonClassName, cn } from "@golfo/
 
 import { ROUTES } from "@/src/constants/routes";
 import type { MemberTribeListItemResult } from "@/src/modules/tribes/application/results/member-tribe-list-item-result";
+import { tribeSupportReadSchema } from "@/src/modules/tribes/application/results/tribe-support-public-dto-schemas";
 import type { TribeSupportSettings } from "@/src/modules/tribes/domain/repositories/tribe-support-repository";
 import { TribeSupportConfigDialog } from "@/components/tribes/tribe-support-config-dialog";
 
@@ -72,10 +73,6 @@ const RESOLVED_ICON_CLASS_NAME = cn(
 
 type TribeSupportButtonProps = {
   memberTribes: MemberTribeListItemResult[];
-};
-
-type FetchResponseBody = {
-  settings: TribeSupportSettings | null;
 };
 
 /**
@@ -200,15 +197,15 @@ function useTribeSupportSettings(activeTribeSlug: string | null) {
           return;
         }
 
-        const payload = (await response.json().catch(() => null)) as
-          | FetchResponseBody
-          | null;
+        const payload = tribeSupportReadSchema.safeParse(
+          await response.json().catch(() => null)
+        );
 
         if (!isCurrent) {
           return;
         }
 
-        setSettings(payload?.settings ?? null);
+        setSettings(payload.success ? payload.data.settings : null);
         setIsFetched(true);
       } catch {
         if (abortController.signal.aborted || !isCurrent) {

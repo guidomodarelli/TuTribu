@@ -94,6 +94,19 @@ describe("TribeSupportButton", () => {
     await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 
+  it.each([
+    { channel: "whatsapp", message: null, phoneNumber: 5491112345678 },
+    { channel: "whatsapp", message: null, phoneNumber: "" },
+    { channel: "telegram", message: null, phoneNumber: "+5491112345678" },
+  ])("does not render a WhatsApp link for malformed support settings", async (settings) => {
+    usePathnameMock.mockReturnValue(ROUTES.tribes.bySlug(MEMBER_TRIBE.slug));
+    mockFetchOnce(settings);
+    const { container } = render(<TribeSupportButton memberTribes={[MEMBER_TRIBE]} />);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
   it("renders a direct WhatsApp link for non-leader members when support is configured", async () => {
     usePathnameMock.mockReturnValue(ROUTES.tribes.bySlug(MEMBER_TRIBE.slug));
     mockFetchOnce({
