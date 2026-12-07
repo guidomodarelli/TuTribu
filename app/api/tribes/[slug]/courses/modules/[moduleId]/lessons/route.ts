@@ -1,3 +1,4 @@
+import { savedCourseLessonResponseSchema } from "@/src/modules/courses/application/results/course-content-mutation-public-dto-schemas";
 import { COURSE_MUTATION_STATUS } from "@/src/modules/courses/constants/courses";
 import {
   COURSE_ROUTE_FIELD,
@@ -60,10 +61,10 @@ export async function POST(
 
       if (result.status === COURSE_MUTATION_STATUS.created) {
         return createJsonResponse(
-          {
+          savedCourseLessonResponseSchema.parse({
             lesson: result.lesson,
             message: COURSE_ROUTE_RESPONSE.createSuccessMessage,
-          },
+          }),
           HTTP_STATUS.created
         );
       }

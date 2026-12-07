@@ -14,6 +14,7 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 ### Fixed
 
+- Al gestionar cursos, módulos o lecciones, TuTribu conserva el formulario o restaura el contenido si el servidor no confirma el guardado o la eliminación.
 - Al verificar precios o suscriptores de Mercado Pago, TuTribu conserva los datos anteriores y muestra un error si la respuesta está incompleta.
 
 - En Fogón, una carga incompleta de reacciones o respuestas muestra un error. Si una respuesta recién publicada aparece durante la recarga, el hilo la muestra una sola vez.

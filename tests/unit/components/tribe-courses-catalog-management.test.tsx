@@ -136,11 +136,30 @@ describe("TribeCoursesCatalogManagement", () => {
     await waitFor(() => expect(editButton).toHaveFocus());
   });
 
-  it("restores a deleted course when the server rejects the deletion", async () => {
+  it("keeps the catalog draft open until the server confirms the edit", async () => {
+    const user = userEvent.setup();
+    global.fetch = vi.fn(async () => buildJsonResponse({ message: "Actualizado." }));
+
+    render(<TribeCoursesCatalogManagement initialCourses={[buildCourse()]} tribeSlug={TRIBE_SLUG} />);
+
+    const actions = screen.getByRole("group", { name: "Acciones del curso Inversiones" });
+    await user.click(within(actions).getByRole("button", { name: "Editar" }));
+    const title = screen.getByRole("textbox", { name: "Título" });
+    await user.clear(title);
+    await user.type(title, "Inversiones revisadas");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(screen.getByDisplayValue("Inversiones revisadas")).toBeEnabled());
+  });
+
+  it.each([
+    { status: 500, message: "No pudimos eliminar el curso." },
+    { status: 200, message: "Eliminado." },
+  ])("restores a deleted course when the server does not confirm it ($status)", async ({ status, message }) => {
     const user = userEvent.setup();
     vi.spyOn(window, "confirm").mockReturnValue(true);
     global.fetch = vi.fn(async () =>
-      buildJsonResponse({ message: "No pudimos eliminar el curso." }, 500)
+      buildJsonResponse({ message }, status)
     );
 
     render(
