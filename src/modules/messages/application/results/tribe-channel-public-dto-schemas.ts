@@ -13,7 +13,7 @@ export const tribeChannelSchema = z.object({
   sortOrder: z.number(),
 }) satisfies z.ZodType<TribeChannelResult>;
 
-export const channelMessageResponseSchema = z.object({ message: z.string().trim().min(1) });
+const channelMessageResponseSchema = z.object({ message: z.string().trim().min(1) });
 
 export const channelSaveResponseSchema = channelMessageResponseSchema.extend({
   channel: tribeChannelSchema,
