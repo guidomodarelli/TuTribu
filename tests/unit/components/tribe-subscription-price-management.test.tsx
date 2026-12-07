@@ -717,6 +717,40 @@ describe("TribeSubscriptionPriceManagement", () => {
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    { message: "Eliminado." },
+    { deletedPriceId: "price-other", message: "Eliminado." },
+  ])("preserves the price when its deletion is not confirmed", async (payload) => {
+    const user = userEvent.setup();
+    const canceledPrice = { ...activePrice, status: "canceled" as const };
+    global.fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        canceledPriceIds: [],
+        message: PROVIDER_PLANS_VERIFIED_MESSAGE,
+        prices: [canceledPrice],
+        verifiedCount: 1,
+      }))
+      .mockResolvedValueOnce(Response.json(payload));
+
+    render(
+      <TribeSubscriptionPriceManagement
+        freeJoinIsCurrent={false}
+        openFreeJoinEnabled={false}
+        canManagePrices
+        isMercadoPagoConnected
+        prices={[canceledPrice]}
+        statusMessage={null}
+        tribeSlug="matematica-pro"
+      />
+    );
+    await waitForLoadVerification();
+    await user.click(screen.getByRole("button", { name: "Eliminar" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(screen.getByText("Plan mensual")).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it("should remove a canceled price after the delete action", async () => {
     const user = userEvent.setup();
     const canceledPrice = {
@@ -1191,6 +1225,95 @@ describe("TribeSubscriptionPriceManagement", () => {
     expect(amountInput).toHaveAccessibleDescription(
       "El precio mensual mínimo es $ 15."
     );
+  });
+
+  it("keeps the new price draft when the server does not return the saved price", async () => {
+    const user = userEvent.setup();
+    global.fetch = vi.fn(async () => Response.json({ message: "Revisá el alta." }, { status: 201 }));
+
+    render(
+      <TribeSubscriptionPriceManagement
+        freeJoinIsCurrent={false}
+        openFreeJoinEnabled={false}
+        canManagePrices
+        isMercadoPagoConnected
+        prices={[]}
+        statusMessage={null}
+        tribeSlug="matematica-pro"
+      />
+    );
+
+    await user.type(screen.getByLabelText("Nombre"), "Plan nuevo");
+    await user.type(screen.getByLabelText("Precio mensual"), "5000");
+    await user.click(screen.getByRole("button", { name: "Crear precio" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(screen.getByLabelText("Nombre")).toHaveValue("Plan nuevo");
+    expect(screen.getByLabelText("Precio mensual")).toHaveValue("5000");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("keeps the price editor open when a save is not confirmed", async () => {
+    const user = userEvent.setup();
+    global.fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        canceledPriceIds: [],
+        message: PROVIDER_PLANS_VERIFIED_MESSAGE,
+        prices: [activePrice],
+        verifiedCount: 1,
+      }))
+      .mockResolvedValueOnce(Response.json({ message: "Revisá el guardado." }));
+
+    render(
+      <TribeSubscriptionPriceManagement
+        freeJoinIsCurrent={false}
+        openFreeJoinEnabled={false}
+        canManagePrices
+        isMercadoPagoConnected
+        prices={[activePrice]}
+        statusMessage={null}
+        tribeSlug="matematica-pro"
+      />
+    );
+    await waitForLoadVerification();
+    await user.click(screen.getByRole("button", { name: "Editar" }));
+    const name = screen.getByLabelText("Nuevo nombre");
+    await user.clear(name);
+    await user.type(name, "Plan editado");
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(name).toHaveValue("Plan editado");
+    expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("replaces the free option when the first confirmed membership price is current", async () => {
+    const user = userEvent.setup();
+    global.fetch = vi.fn(async () => Response.json({
+      message: "Precio creado.",
+      price: { ...activePrice, isCurrent: true, name: "Primera membresía" },
+    }, { status: 201 }));
+
+    render(
+      <TribeSubscriptionPriceManagement
+        freeJoinIsCurrent
+        openFreeJoinEnabled={false}
+        canManagePrices
+        isMercadoPagoConnected
+        prices={[]}
+        statusMessage={null}
+        tribeSlug="matematica-pro"
+      />
+    );
+    const toggle = screen.getByRole("switch", { name: /permitir unirse sin invitación/i });
+    expect(toggle).toBeEnabled();
+    await user.type(screen.getByLabelText("Nombre"), "Primera membresía");
+    await user.type(screen.getByLabelText("Precio mensual"), "5000");
+    await user.click(screen.getByRole("button", { name: "Crear precio" }));
+
+    expect(await screen.findByText("Primera membresía")).toBeInTheDocument();
+    expect(toggle).toBeDisabled();
   });
 
   it("should create a price without a free trial when the trial checkbox is inactive", async () => {

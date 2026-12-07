@@ -218,6 +218,7 @@ describe("tribe subscription prices route", () => {
         isCurrent: false,
         name: "Plan mensual",
         status: "active" as const,
+        trial: { frequency: 14, frequencyType: "days" },
       },
       status: TRIBE_SUBSCRIPTION_PRICE_STATUS.created,
     });
@@ -257,6 +258,7 @@ describe("tribe subscription prices route", () => {
         name: "Plan mensual",
         paymentIntegrationId: PAYMENT_INTEGRATION_ID,
         status: "active" as const,
+        trial: null,
       },
       status: TRIBE_SUBSCRIPTION_PRICE_STATUS.created,
     });
@@ -358,6 +360,7 @@ describe("tribe subscription prices route", () => {
         isCurrent: false,
         name: "Plan actualizado",
         status: "active" as const,
+        trial: { frequency: 14, frequencyType: "days" },
       },
       status: TRIBE_SUBSCRIPTION_PRICE_STATUS.updated,
     });
@@ -411,6 +414,7 @@ describe("tribe subscription prices route", () => {
         isCurrent: false,
         name: "Plan actualizado",
         status: "active" as const,
+        trial: null,
       },
       status: TRIBE_SUBSCRIPTION_PRICE_STATUS.updated,
     });
@@ -508,6 +512,7 @@ describe("tribe subscription prices route", () => {
         isCurrent: false,
         name: "Plan mensual",
         status: "canceled" as const,
+        trial: null,
       },
       status: TRIBE_SUBSCRIPTION_PRICE_STATUS.canceled,
     });

@@ -4,6 +4,7 @@
  * @module tribe-subscription-prices-route
  */
 
+import { subscriptionPriceSaveResponseSchema } from "@/src/modules/subscriptions/application/results/subscription-price-mutation-public-dto-schemas";
 import {
   TRIBE_SUBSCRIPTION_PRICE_MINIMUM_AMOUNT_CENTS,
   TRIBE_SUBSCRIPTION_PRICE_STATUS,
@@ -255,10 +256,10 @@ function createPostResultResponse(result: CreateTribeSubscriptionPriceResult, bo
   switch (result.status) {
     case TRIBE_SUBSCRIPTION_PRICE_STATUS.created:
       return createRouteJsonResponse(
-        {
+        subscriptionPriceSaveResponseSchema.parse({
           message: PRICE_ROUTE_RESPONSE.createdMessage,
           price: result.price,
-        },
+        }),
         HTTP_STATUS.created
       );
     case TRIBE_SUBSCRIPTION_PRICE_STATUS.invalidInput:
