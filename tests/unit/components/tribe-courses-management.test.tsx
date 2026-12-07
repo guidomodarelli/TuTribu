@@ -801,6 +801,37 @@ describe("TribeCoursesManagement optimistic CRUD", () => {
     expect(createLessonBody.files).toEqual([{ assetId: "asset-apunte" }]);
   });
 
+  it("retains the lesson attachment for retry when signed upload headers are invalid", async () => {
+    const user = userEvent.setup();
+    (global.fetch as Mock).mockResolvedValueOnce(buildJsonResponse(201, {
+      assetId: "asset-apunte",
+      uploadHeaders: { "x-meta-prueba": 1 },
+      uploadUrl: "https://uploads.example/asset-apunte",
+    }));
+    render(
+      <TribeCoursesManagement
+        courseId="course-1"
+        courseTitle="Inversiones"
+        initialModules={seedModules}
+        tribeSlug={TRIBE_SLUG}
+      />
+    );
+
+    const moduleItem = screen.getByRole("heading", { name: /Empezar acá/ }).closest("li") as HTMLElement;
+    await user.click(within(moduleItem).getByRole("button", { name: "Agregar lección" }));
+    await user.upload(
+      screen.getByLabelText("Adjuntar archivo"),
+      new File(["contenido"], "apunte.pdf", { type: "application/pdf" })
+    );
+
+    expect(await screen.findByRole("button", { name: /Reintentar/ })).toBeInTheDocument();
+    expect(screen.getByText("apunte.pdf")).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalledWith(
+      "https://uploads.example/asset-apunte",
+      expect.objectContaining({ method: "PUT" })
+    );
+  });
+
   it("rejects oversized and disallowed files before reserving an upload", async () => {
     const { toast } = vi.mocked(await import("@golfo/ui"), true);
     const user = userEvent.setup();
