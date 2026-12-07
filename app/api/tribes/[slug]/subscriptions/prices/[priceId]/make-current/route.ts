@@ -5,7 +5,8 @@
  */
 
 import { CURRENT_SUBSCRIPTION_PRICE_COPY } from "@/src/modules/subscriptions/constants/current-subscription-price";
-import { TRIBE_SUBSCRIPTION_PRICE_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
+import { revalidateTribeStoryAboutCache } from "@/src/modules/tribes/infrastructure/cache/tribe-story-about-cache-revalidation";
+import { TRIBE_SUBSCRIPTION_PRICE_STATUS, TRIBE_SUBSCRIPTION_PRODUCT_KEY } from "@/src/modules/subscriptions/constants/subscriptions";
 import {
   createRouteJsonResponse,
   type TribeRouteContext,
@@ -41,6 +42,10 @@ export async function POST(
 
       switch (result.status) {
         case TRIBE_SUBSCRIPTION_PRICE_STATUS.current:
+          if (result.price.productKey !== TRIBE_SUBSCRIPTION_PRODUCT_KEY.academy) {
+            revalidateTribeStoryAboutCache(slug);
+          }
+
           return createRouteJsonResponse(
             {
               message: CURRENT_SUBSCRIPTION_PRICE_COPY.updated,

@@ -1668,12 +1668,9 @@ describe("TribeSubscriptionPriceManagement", () => {
 
   it("should allow free join selection when Mercado Pago requires reconnection", async () => {
     const user = userEvent.setup();
-    global.fetch = vi.fn(async () => ({
-      json: async () => ({
-        message: "Entrada gratis marcada como actual.",
-      }),
-      ok: true,
-    })) as Mock;
+    global.fetch = vi.fn(async () => Response.json({
+      result: { data: { freeJoinIsCurrent: true, message: "Entrada gratis marcada como actual." } },
+    }));
 
     render(
       <TribeSubscriptionPriceManagement
@@ -1699,8 +1696,9 @@ describe("TribeSubscriptionPriceManagement", () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        "/api/tribes/matematica-pro/free-join/make-current",
+        "/api/trpc/subscriptions.selectFreeEntry",
         expect.objectContaining({
+          body: JSON.stringify({ tribeSlug: "matematica-pro" }),
           method: "POST",
         })
       );
@@ -1895,8 +1893,80 @@ describe("TribeSubscriptionPriceManagement", () => {
       ).toBeEnabled();
     });
   });
+  it("keeps the paid price current when there is no free entry confirmation", async () => {
+    const user = userEvent.setup();
+    const paidPrice = { ...activePrice, isCurrent: true };
+    global.fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        canceledPriceIds: [],
+        freeJoinIsCurrent: false,
+        message: PROVIDER_PLANS_VERIFIED_MESSAGE,
+        prices: [paidPrice],
+        verifiedCount: 1,
+      }))
+      .mockResolvedValueOnce(Response.json({
+        result: { data: { message: "Entrada gratis marcada como actual." } },
+      }));
+
+    render(
+      <TribeSubscriptionPriceManagement
+        freeJoinIsCurrent={false}
+        openFreeJoinEnabled={false}
+        canManagePrices
+        isMercadoPagoConnected
+        prices={[paidPrice]}
+        statusMessage={null}
+        tribeSlug="matematica-pro"
+      />
+    );
+
+    await waitForLoadVerification();
+    await user.click(screen.getAllByRole("button", { name: "Marcar como actual" })[0]);
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(screen.getByRole("switch", { name: /permitir unirse sin invitación/i })).toBeDisabled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { message: "Guardado." },
+    { message: "Guardado.", openFreeJoinEnabled: false },
+  ])("rolls back the open entry switch when the server does not confirm the setting", async (data) => {
+    const user = userEvent.setup();
+    global.fetch = vi.fn(async () => Response.json({ result: { data } }));
+
+    render(
+      <TribeSubscriptionPriceManagement
+        freeJoinIsCurrent
+        openFreeJoinEnabled={false}
+        canManagePrices
+        isMercadoPagoConnected
+        prices={[]}
+        statusMessage={null}
+        tribeSlug="matematica-pro"
+      />
+    );
+
+    const joinSwitch = screen.getByRole("switch", { name: /permitir unirse sin invitación/i });
+    await user.click(joinSwitch);
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(joinSwitch).not.toBeChecked();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it("saves the tokenless free open join toggle next to the free entry row", async () => {
     const user = userEvent.setup();
+    global.fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        canceledPriceIds: [],
+        message: PROVIDER_PLANS_VERIFIED_MESSAGE,
+        prices: [activePrice],
+        verifiedCount: 1,
+      }))
+      .mockResolvedValueOnce(Response.json({
+        result: { data: { message: "La entrada abierta quedó activada.", openFreeJoinEnabled: true } },
+      }));
 
     render(
       <TribeSubscriptionPriceManagement
@@ -1911,18 +1981,20 @@ describe("TribeSubscriptionPriceManagement", () => {
       />
     );
 
-    await user.click(
-      screen.getByRole("switch", { name: /permitir unirse sin invitación/i })
-    );
+    await waitForLoadVerification();
+    const joinSwitch = screen.getByRole("switch", { name: /permitir unirse sin invitación/i });
+    await user.click(joinSwitch);
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenLastCalledWith(
-        "/api/tribes/matematica-pro/free-join/open",
+        "/api/trpc/subscriptions.setOpenFreeEntry",
         expect.objectContaining({
-          body: JSON.stringify({ enabled: true }),
-          method: "PUT",
+          body: JSON.stringify({ tribeSlug: "matematica-pro", enabled: true }),
+          method: "POST",
         })
       );
+      expect(toast.success).toHaveBeenCalledWith("La entrada abierta quedó activada.");
+      expect(joinSwitch).toBeChecked();
     });
   });
 

@@ -43,6 +43,8 @@ import type {
   TribeSubscriptionPriceResult,
 } from "@/src/modules/subscriptions/application/results/tribe-subscription-price-result";
 import { SubscriptionMutationRequestError } from "@/lib/subscriptions/confirmed-subscription-mutation";
+import { selectFreeEntryRequest, setOpenFreeEntryRequest } from "@/lib/subscriptions/free-entry-api-client";
+import { FREE_ENTRY_COPY } from "@/src/modules/subscriptions/constants/free-entry";
 import { selectCurrentSubscriptionPriceRequest } from "@/lib/subscriptions/current-subscription-price-api-client";
 import { updateMercadoPagoAccountLabelRequest } from "@/lib/subscriptions/mercado-pago-account-label-api-client";
 import { MERCADO_PAGO_ACCOUNT_LABEL_COPY } from "@/src/modules/subscriptions/constants/mercado-pago-account-label";
@@ -101,17 +103,13 @@ const PRICE_MANAGEMENT_COPY = {
   fallbackDeleteError: "No pudimos eliminar el precio.",
   fallbackUpdateError: "No pudimos actualizar el precio.",
   fallbackMakeCurrentError: "No pudimos marcar el precio como actual.",
-  fallbackFreeJoinError: "No pudimos marcar la entrada gratis como actual.",
   freeJoinName: "Entrada gratis",
   openFreeJoinLabel: "Permitir unirse sin invitación",
   openFreeJoinHint:
     "Con la entrada gratis como actual, cualquier persona con sesión puede unirse desde la página de historia. Si está desactivado, solo se entra con un link de invitación.",
-  openFreeJoinFallbackError:
-    "No pudimos guardar el cambio de entrada abierta.",
   freeJoinMeta:
     "Los invitados entran directo a la tribu, sin Mercado Pago ni suscripción.",
   freeJoinPlaceholder: "—",
-  freeJoinSuccess: "Entrada gratis marcada como actual.",
   fallbackVerifyProviderPlanError:
     "No pudimos verificar los planes. Intentá de nuevo.",
   fallbackVerifyProviderSubscribersError:
@@ -176,8 +174,6 @@ const PRICE_MANAGEMENT_COPY = {
 const PRICE_MANAGEMENT_ROUTE = {
   apiTribes: "/api/tribes/",
   connectSegment: "/mercado-pago/oauth/start",
-  freeJoinMakeCurrentSegment: "/free-join/make-current",
-  openFreeJoinSegment: "/free-join/open",
   pricesSegment: "/subscriptions/prices",
   subscriberDiagnosticsReconcileSegment:
     "/subscriptions/subscriber-diagnostics/reconcile",
@@ -199,7 +195,6 @@ const PRICE_MANAGEMENT_REQUEST = {
   jsonContentType: "application/json",
   postMethod: "POST",
   patchMethod: "PATCH",
-  putMethod: "PUT",
   pricesProperty: "prices",
   submitType: "submit",
   secondaryVariant: "secondary",
@@ -1880,14 +1875,9 @@ function createFreeJoinHandlers(options: FreeJoinHandlerOptions) {
     setPendingAction(FREE_JOIN_PENDING_ACTION_KEY);
 
     try {
-      const response = await submitPriceRequest(
-        PRICE_MANAGEMENT_ROUTE.apiTribes +
-          tribeSlug +
-          PRICE_MANAGEMENT_ROUTE.freeJoinMakeCurrentSegment,
-        PRICE_MANAGEMENT_REQUEST.postMethod
-      );
+      const response = await selectFreeEntryRequest(tribeSlug);
 
-      options.setIsFreeJoinCurrent(true);
+      options.setIsFreeJoinCurrent(response.freeJoinIsCurrent);
       options.setPriceItems((currentPrices) =>
         currentPrices.map((price) =>
           price.isCurrent && readPriceProduct(price) === PRICE_PRODUCT.membership
@@ -1896,9 +1886,9 @@ function createFreeJoinHandlers(options: FreeJoinHandlerOptions) {
         )
       );
 
-      toast.success(response.message ?? PRICE_MANAGEMENT_COPY.freeJoinSuccess);
+      toast.success(response.message);
     } catch (error) {
-      toast.error(readErrorMessage(error, PRICE_MANAGEMENT_COPY.fallbackFreeJoinError));
+      toast.error(error instanceof SubscriptionMutationRequestError ? error.message : FREE_ENTRY_COPY.currentUnexpected);
     } finally {
       setPendingAction(null);
     }
@@ -1916,20 +1906,13 @@ function createFreeJoinHandlers(options: FreeJoinHandlerOptions) {
     options.setIsSavingOpenFreeJoin(true);
 
     try {
-      const response = await submitPriceRequest(
-        PRICE_MANAGEMENT_ROUTE.apiTribes +
-          tribeSlug +
-          PRICE_MANAGEMENT_ROUTE.openFreeJoinSegment,
-        PRICE_MANAGEMENT_REQUEST.putMethod,
-        { enabled }
-      );
+      const response = await setOpenFreeEntryRequest(tribeSlug, enabled);
 
-      toast.success(
-        response.message ?? PRICE_MANAGEMENT_COPY.freeJoinSuccess
-      );
+      options.setIsOpenFreeJoinEnabled(response.openFreeJoinEnabled);
+      toast.success(response.message);
     } catch (error) {
       options.setIsOpenFreeJoinEnabled(previousValue);
-      toast.error(readErrorMessage(error, PRICE_MANAGEMENT_COPY.openFreeJoinFallbackError));
+      toast.error(error instanceof SubscriptionMutationRequestError ? error.message : FREE_ENTRY_COPY.openJoinUnexpected);
     } finally {
       options.setIsSavingOpenFreeJoin(false);
     }
