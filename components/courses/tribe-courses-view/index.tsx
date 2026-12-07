@@ -23,6 +23,9 @@ import { toast, Button, PresenceSwap, formatFileSize, cn, SPRING_LAYOUT, RichTex
 
 import { LessonComments } from "@/components/courses/lesson-comments";
 import { Link } from "@/components/navigation/link";
+import { setLessonCompletionRequest } from "@/lib/courses/lesson-completion-api-client";
+import { MutationConfirmationError } from "@/lib/trpc/confirmed-mutation";
+import { LESSON_COMPLETION_COPY } from "@/src/modules/courses/constants/lesson-completion-copy";
 import { useRevealViewHeadingOnMount } from "@/hooks/use-reveal-view-heading-on-mount";
 import { isInPageLinkClick } from "@/lib/plain-link-click";
 
@@ -93,12 +96,10 @@ function buildLessonHref(
 
 const LESSON_FILES_API = {
   apiTribesPrefix: "/api/tribes/",
-  completionSuffix: "/completion",
   coursesPrefix: "/courses/",
   downloadSuffix: "/download",
   lastLessonSuffix: "/last-lesson",
   lessonFilesPrefix: "/courses/lessons/files/",
-  lessonsPrefix: "/courses/lessons/",
 } as const;
 
 const HTTP_METHOD = {
@@ -120,13 +121,6 @@ function buildLessonFileDownloadHref(
   return `${LESSON_FILES_API.apiTribesPrefix}${tribeSlug}${LESSON_FILES_API.lessonFilesPrefix}${fileId}${LESSON_FILES_API.downloadSuffix}`;
 }
 
-function buildLessonCompletionApiUrl(
-  tribeSlug: string,
-  lessonId: string
-): string {
-  return `${LESSON_FILES_API.apiTribesPrefix}${tribeSlug}${LESSON_FILES_API.lessonsPrefix}${lessonId}${LESSON_FILES_API.completionSuffix}`;
-}
-
 function buildLastViewedLessonApiUrl(
   tribeSlug: string,
   courseId: string
@@ -146,7 +140,6 @@ const COURSES_COPY = {
   backToCatalog: "Todos los cursos",
   completeButton: "Marcar como completada",
   completedBadge: "Completada",
-  completionError: "No pudimos guardar tu progreso. Intentá de nuevo.",
   emptyDescription: "Este curso todavía no tiene lecciones cargadas.",
   emptyHeading: "Curso sin contenido",
   downloadFilePrefix: "Descargar ",
@@ -314,28 +307,6 @@ function applyCompletionOverrides(
 }
 
 /**
- * Saves the viewer completion of a lesson.
- *
- * @param tribeSlug - Tribe slug.
- * @param lessonId - Lesson identifier.
- * @param completed - Completion value to save.
- * @returns The response.
- */
-function putLessonCompletion(
-  tribeSlug: string,
-  lessonId: string,
-  completed: boolean
-): Promise<Response> {
-  return fetch(buildLessonCompletionApiUrl(tribeSlug, lessonId), {
-    body: JSON.stringify({ completed }),
-    headers: {
-      [HTTP_HEADER_NAME.contentType]: HTTP_CONTENT_TYPE.applicationJson,
-    },
-    method: HTTP_METHOD.put,
-  });
-}
-
-/**
  * Brings the lesson top into view when it is scrolled past. On phones the
  * sidebar sits below the player, and long lessons push the player above the
  * fold on desktop, so the selection must visibly take effect.
@@ -490,23 +461,18 @@ function useLessonCompletion({
       onLessonCompletionChange?.(course.id, lesson.id, nextValue);
 
       // Restores the previous value locally and in the shared client state.
-      const revertCompletion = () => {
+      const revertCompletion = (message: string) => {
         setCompletionOverrides((current) =>
           withCompletionOverride(current, lesson.id, previousValue)
         );
         onLessonCompletionChange?.(course.id, lesson.id, previousValue);
-        toast.error(COURSES_COPY.completionError);
+        toast.error(message);
       };
 
       try {
-        const response = await putLessonCompletion(tribeSlug, lesson.id, nextValue);
-
-        if (!response.ok) {
-          revertCompletion();
-        }
-      } catch {
-        // A network failure is recoverable: roll back and let the viewer retry.
-        revertCompletion();
+        await setLessonCompletionRequest({ tribeSlug, lessonId: lesson.id, completed: nextValue });
+      } catch (error) {
+        revertCompletion(error instanceof MutationConfirmationError ? error.message : LESSON_COMPLETION_COPY.unexpected);
       } finally {
         setPendingCompletionLessonIds((current) => toggleSetEntry(current, lesson.id, false));
       }

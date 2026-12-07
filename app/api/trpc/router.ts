@@ -20,6 +20,10 @@ import {
   lessonCommentsResponseSchema,
   removedLessonCommentResponseSchema,
 } from "@/src/modules/courses/application/results/lesson-comment-public-dto-schemas";
+import { lessonCompletionResponseSchema } from "@/src/modules/courses/application/results/lesson-completion-public-dto-schema";
+import type { LessonCompletionResult } from "@/src/modules/courses/application/results/course-results";
+import { LESSON_COMPLETION_COPY } from "@/src/modules/courses/constants/lesson-completion-copy";
+import { setLessonCompletionInputSchema } from "@/src/modules/courses/infrastructure/api/lesson-completion-request-schema";
 import { COURSE_ENGAGEMENT_STATUS, COURSE_MUTATION_STATUS } from "@/src/modules/courses/constants/courses";
 import { LESSON_COMMENT_COPY } from "@/src/modules/courses/constants/lesson-comment-copy";
 import {
@@ -78,7 +82,10 @@ type RequestModules = Awaited<ReturnType<typeof createRequestModules>>;
 export type TrpcRequestContext = {
   authenticatedMemberId: string | null;
   channels: Pick<RequestModules["messages"]["useCases"], "createTribeChannel" | "updateTribeChannel" | "deleteTribeChannel">;
-  courses: Pick<RequestModules["courses"]["useCases"], "createLessonComment" | "deleteLessonComment" | "listLessonComments">;
+  courses: Pick<
+    RequestModules["courses"]["useCases"],
+    "createLessonComment" | "deleteLessonComment" | "listLessonComments" | "setLessonCompletion"
+  >;
   messages: Pick<RequestModules["messages"]["useCases"], "deleteTribeMessage">;
   originAllowed: boolean;
   revalidateTribeRound: (tribeSlug: string) => void;
@@ -393,6 +400,28 @@ function rejectLessonComment(code: LessonCommentFailureCode): never {
   throw new TRPCError({ code: LESSON_COMMENT_RPC_REJECTIONS[code], cause: new LessonCommentError(code) });
 }
 
+const LESSON_COMPLETION_PROCEDURE = "courses.setLessonCompletion";
+const LESSON_COMPLETION_RPC_MESSAGE: Partial<Record<TRPCError["code"], string>> = {
+  BAD_REQUEST: LESSON_COMPLETION_COPY.invalid,
+  FORBIDDEN: LESSON_COMPLETION_COPY.forbidden,
+  NOT_FOUND: LESSON_COMPLETION_COPY.notFound,
+  UNAUTHORIZED: LESSON_COMPLETION_COPY.unauthorized,
+};
+
+type LessonCompletionFailureCode = Exclude<
+  LessonCompletionResult["status"],
+  typeof COURSE_ENGAGEMENT_STATUS.completed | typeof COURSE_ENGAGEMENT_STATUS.uncompleted
+>;
+
+/** Preserves a denied or missing lesson in server diagnostics. */
+class LessonCompletionError extends Error {
+  override name = "LessonCompletionError";
+
+  constructor(readonly code: LessonCompletionFailureCode) {
+    super("Lesson completion update was rejected");
+  }
+}
+
 const trpc = initTRPC.context<TrpcRequestContext>().create({
   errorFormatter({ error, path, shape }) {
     const invitationMessage = path ? INVITATION_RPC_MESSAGES[path]?.[error.code] : undefined;
@@ -409,9 +438,12 @@ const trpc = initTRPC.context<TrpcRequestContext>().create({
     const lessonCommentMessage = path?.startsWith(LESSON_COMMENTS_PROCEDURE_PREFIX)
       ? LESSON_COMMENT_RPC_MESSAGES[error.code]
       : undefined;
+    const lessonCompletionMessage = path === LESSON_COMPLETION_PROCEDURE
+      ? LESSON_COMPLETION_RPC_MESSAGE[error.code]
+      : undefined;
     const message = error.code === "NOT_FOUND" && path === "notifications.markRead"
       ? NOTIFICATION_ROUTE_RESPONSE.notificationNotFoundMessage
-      : invitationMessage ?? channelMessage ?? subscriptionMessage ?? messageRemovalCopy ?? lessonCommentMessage ?? welcomeSelectionMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
+      : invitationMessage ?? channelMessage ?? subscriptionMessage ?? messageRemovalCopy ?? lessonCommentMessage ?? welcomeSelectionMessage ?? lessonCompletionMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
 
     return {
       code: shape.code,
@@ -466,6 +498,24 @@ export const appRouter = trpc.router({
       }),
   }),
   courses: trpc.router({
+    setLessonCompletion: memberMutation
+      .input(setLessonCompletionInputSchema)
+      .output(lessonCompletionResponseSchema)
+      .mutation(async ({ ctx, input }) => {
+        const result = await ctx.courses.setLessonCompletion(input);
+        if (result.status === COURSE_MUTATION_STATUS.forbidden || result.status === COURSE_MUTATION_STATUS.notFound) {
+          throw new TRPCError({
+            code: result.status === COURSE_MUTATION_STATUS.notFound ? "NOT_FOUND" : "FORBIDDEN",
+            cause: new LessonCompletionError(result.status),
+          });
+        }
+
+        return {
+          completed: result.status === COURSE_ENGAGEMENT_STATUS.completed,
+          lessonId: input.lessonId,
+          message: LESSON_COMPLETION_COPY.saved,
+        };
+      }),
     comments: trpc.router({
       list: memberProcedure
         .input(listLessonCommentsInputSchema)

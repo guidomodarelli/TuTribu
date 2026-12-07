@@ -70,7 +70,7 @@ function buildCourse(
 
 describe("TribeCoursesView", () => {
   beforeEach(() => {
-    global.fetch = vi.fn(async (input) => courseBrowserResponse(input));
+    global.fetch = vi.fn(async (input, init) => courseBrowserResponse(input, init));
   });
 
   afterEach(() => {
@@ -274,10 +274,10 @@ describe("TribeCoursesView", () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        `/api/tribes/${TRIBE_SLUG}/courses/lessons/lesson-1/completion`,
+        "/api/trpc/courses.setLessonCompletion",
         expect.objectContaining({
-          body: JSON.stringify({ completed: true }),
-          method: "PUT",
+          body: JSON.stringify({ tribeSlug: TRIBE_SLUG, lessonId: "lesson-1", completed: true }),
+          method: "POST",
         })
       );
     });
@@ -289,12 +289,12 @@ describe("TribeCoursesView", () => {
 
   it("reverts the optimistic completion when the endpoint fails", async () => {
     const user = userEvent.setup();
-    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url.includes("/completion")) {
+      if (url.endsWith("/courses.setLessonCompletion")) {
         return { json: async () => ({}), ok: false, status: 500 } as Response;
       }
-      return courseBrowserResponse(input);
+      return courseBrowserResponse(input, init);
     });
 
     render(
@@ -315,6 +315,32 @@ describe("TribeCoursesView", () => {
         screen.getByRole("button", { name: "Marcar como completada" })
       ).toBeInTheDocument();
     });
+  });
+
+  it.each([
+    {},
+    { completed: false, lessonId: "lesson-1", message: "Progreso guardado." },
+  ])("restores the previous progress when the completion is not confirmed", async (payload) => {
+    const user = userEvent.setup();
+    global.fetch = vi.fn(async (input, init) =>
+      String(input).endsWith("/courses.setLessonCompletion")
+        ? Response.json({ result: { data: payload } })
+        : courseBrowserResponse(input, init)
+    );
+
+    render(
+      <TribeCoursesView
+        course={buildCourse()}
+        selectedLessonId={null}
+        tribeSlug={TRIBE_SLUG}
+        viewerPermissions={{ canManageCourses: false }}
+      />
+    );
+    await screen.findByText(LESSON_COMMENTS_EMPTY_STATE);
+    await user.click(screen.getByRole("button", { name: "Marcar como completada" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Marcar como completada" })).toBeEnabled());
+    expect(screen.getByRole("progressbar", { name: "Progreso del curso" })).toHaveAttribute("aria-valuenow", "50");
   });
 
   it("shows drip-locked modules with their unlock date and hides their lessons", () => {
@@ -369,7 +395,7 @@ describe("TribeCoursesView", () => {
 
   it("updates the named course progress bar when a lesson is completed", async () => {
     const user = userEvent.setup();
-    global.fetch = vi.fn(async (input) => courseBrowserResponse(input, { completed: true }));
+    global.fetch = vi.fn(async (input, init) => courseBrowserResponse(input, init));
 
     render(
       <TribeCoursesView

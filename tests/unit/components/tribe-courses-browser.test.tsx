@@ -149,7 +149,7 @@ function getCourseCard(courseTitle: string): HTMLElement {
 describe("TribeCoursesBrowser", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", CATALOG_PATH);
-    global.fetch = vi.fn(async (input) => courseBrowserResponse(input));
+    global.fetch = vi.fn(async (input, init) => courseBrowserResponse(input, init));
   });
 
   afterEach(() => {
@@ -310,7 +310,7 @@ describe("TribeCoursesBrowser", () => {
 
   it("keeps progress and resume point consistent after switching courses", async () => {
     const user = userEvent.setup();
-    global.fetch = vi.fn(async (input) => courseBrowserResponse(input));
+    global.fetch = vi.fn(async (input, init) => courseBrowserResponse(input, init));
 
     renderBrowser();
 
@@ -348,10 +348,10 @@ describe("TribeCoursesBrowser", () => {
 
   it("restores the catalog progress when a completion fails to save", async () => {
     const user = userEvent.setup();
-    global.fetch = vi.fn(async (input: RequestInfo | URL) =>
-      String(input).includes("/completion")
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith("/courses.setLessonCompletion")
         ? ({ json: async () => ({}), ok: false, status: 500 } as Response)
-        : courseBrowserResponse(input)
+        : courseBrowserResponse(input, init)
     );
 
     renderBrowser({ initialCourseId: "course-2" });

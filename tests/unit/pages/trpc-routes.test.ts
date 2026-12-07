@@ -38,6 +38,7 @@ function setupRpc({ courses, notifications, subscriptions, tribes, ...context }:
       createLessonComment: async () => ({ status: "forbidden" as const }),
       deleteLessonComment: async () => ({ status: "forbidden" as const }),
       listLessonComments: async () => ({ status: "forbidden" as const }),
+      setLessonCompletion: async () => ({ status: "forbidden" as const }),
       ...courses,
     },
     messages: { deleteTribeMessage: async () => ({ status: "forbidden" as const }) },
@@ -656,5 +657,39 @@ describe("lesson comments RPC", () => {
       message: "Comentario eliminado.",
     });
     expect(deleteLessonComment).toHaveBeenCalledExactlyOnceWith({ tribeSlug: input.tribeSlug, commentId });
+  });
+});
+
+describe("lesson completion RPC", () => {
+  const input = {
+    completed: true,
+    lessonId: "a370d205-582f-4f8d-812c-f4a5556aeda4",
+    tribeSlug: "matematica-pro",
+  };
+
+  it("returns the stored completion state, even when it differs from the request", async () => {
+    const setLessonCompletion = vi.fn<TrpcRequestContext["courses"]["setLessonCompletion"]>(
+      async () => ({ status: "uncompleted" })
+    );
+    const { client } = setupRpc({ courses: { setLessonCompletion } });
+
+    await expect(client.courses.setLessonCompletion.mutate(input)).resolves.toEqual({
+      completed: false,
+      lessonId: input.lessonId,
+      message: "Progreso guardado.",
+    });
+    expect(setLessonCompletion).toHaveBeenCalledExactlyOnceWith(input);
+  });
+
+  it("keeps the reason for denied progress updates in server diagnostics", async () => {
+    const { client, observeFailure } = setupRpc();
+
+    await expect(client.courses.setLessonCompletion.mutate(input)).rejects.toMatchObject({
+      data: { code: "FORBIDDEN", httpStatus: 403 },
+      message: "No podés actualizar el progreso de esta lección.",
+    });
+    expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
+      { name: "LessonCompletionError", code: "forbidden" },
+    ]));
   });
 });
