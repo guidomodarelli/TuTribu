@@ -1537,7 +1537,7 @@ describe("TribeSubscriptionPriceManagement", () => {
         account: { id: editableAccountId, accountLabel: "Cuenta de cursos" },
         message: "Alias actualizado.",
       } },
-    })) as Mock;
+    }));
 
     render(
       <TribeSubscriptionPriceManagement
@@ -1584,7 +1584,7 @@ describe("TribeSubscriptionPriceManagement", () => {
     { account: { id: "another-account", accountLabel: "Cuenta de cursos" }, message: "Guardado." },
   ])("should keep the edited alias when its save is not confirmed", async (payload) => {
     const user = userEvent.setup();
-    global.fetch = vi.fn(async () => Response.json({ result: { data: payload } })) as Mock;
+    global.fetch = vi.fn(async () => Response.json({ result: { data: payload } }));
     render(
       <TribeSubscriptionPriceManagement
         availableMercadoPagoAccounts={[{ ...mercadoPagoAccount, id: editableAccountId, providerAccountEmail: null }]}
@@ -1618,7 +1618,7 @@ describe("TribeSubscriptionPriceManagement", () => {
         account: { id: editableAccountId, accountLabel: "Cuenta de cursos" },
         message: "Alias actualizado.",
       } },
-    })) as Mock;
+    }));
 
     render(
       <TribeSubscriptionPriceManagement
