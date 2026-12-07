@@ -108,21 +108,24 @@ describe("TribeSubscriptionPaymentStatus", () => {
     expect(screen.getByRole("button", { name: "Volver a pagar" })).toBeEnabled();
   });
 
-  it("returns to the subscription page of the same tribe when it is already active", async () => {
-    const user = userEvent.setup();
-    global.fetch = vi.fn(async () => Response.json({ subscriptionUrl: "/matematica-pro/suscripcion" }));
+  it.each(["matematica-pro", "Matematica-Pro"])(
+    "returns to %s's subscription page when it is already active",
+    async (tribeSlug) => {
+      const user = userEvent.setup();
+      global.fetch = vi.fn(async () => Response.json({ subscriptionUrl: "/matematica-pro/suscripcion" }));
 
-    render(
-      <TribeSubscriptionPaymentStatus
-        subscriptionStatus={TRIBE_MEMBER_SUBSCRIPTION_STATUS.paymentBlocked}
-        tribeSlug="matematica-pro"
-      />
-    );
-    await user.click(screen.getByRole("button", { name: "Volver a pagar" }));
+      render(
+        <TribeSubscriptionPaymentStatus
+          subscriptionStatus={TRIBE_MEMBER_SUBSCRIPTION_STATUS.paymentBlocked}
+          tribeSlug={tribeSlug}
+        />
+      );
+      await user.click(screen.getByRole("button", { name: "Volver a pagar" }));
 
-    await waitFor(() => expect(browserNavigation.navigateToUrl)
-      .toHaveBeenCalledExactlyOnceWith("/matematica-pro/suscripcion"));
-  });
+      await waitFor(() => expect(browserNavigation.navigateToUrl)
+        .toHaveBeenCalledExactlyOnceWith("/matematica-pro/suscripcion"));
+    }
+  );
 
   it("shows a safe retry error when checkout cannot start", async () => {
     const user = userEvent.setup();

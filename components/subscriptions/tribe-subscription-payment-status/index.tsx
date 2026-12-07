@@ -17,6 +17,7 @@ import {
   subscriptionStartCheckoutSchema,
   subscriptionStartErrorSchema,
 } from "@/src/modules/subscriptions/application/results/subscription-start-public-dto-schemas";
+import { subscriptionStartParamsSchema } from "@/src/modules/subscriptions/infrastructure/api/subscription-start-route-schemas";
 import { TRIBE_MEMBER_SUBSCRIPTION_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import styles from "./styles.module.scss";
 
@@ -164,7 +165,9 @@ function useRetrySubscriptionPayment(tribeSlug: string) {
 
       // Leave the action disabled while the browser hands off a confirmed destination.
       const existing = subscriptionStartAlreadySubscribedSchema.safeParse(body);
-      if (existing.success && existing.data.subscriptionUrl === ROUTES.tribes.subscription(tribeSlug)) {
+      const scope = subscriptionStartParamsSchema.safeParse({ slug: tribeSlug });
+      if (existing.success && scope.success &&
+        existing.data.subscriptionUrl === ROUTES.tribes.subscription(scope.data.slug)) {
         navigateToUrl(existing.data.subscriptionUrl);
         return;
       }
