@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /** Exercises actual session storage metadata boundaries without source-text checks or platform mocks. @module messaging-connections-intent-store-tests */
 import {randomUUID} from "node:crypto";
 import {beforeEach,describe,expect,it} from "vitest";

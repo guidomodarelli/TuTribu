@@ -1,10 +1,11 @@
 import { z } from "zod";
 
+import { tribeChannelSchema } from "./tribe-channel-public-dto-schemas";
+
 import type {
   MessageFileResult,
   MessageMediaResult,
   MessagePollResult,
-  TribeChannelResult,
   TribeRoundAuthorResult,
   TribeRoundMessageResult,
   TribeRoundPaginationResult,
@@ -15,7 +16,6 @@ import type {
 import {
   MESSAGE_AUTHOR_ROLE,
   MESSAGE_MEDIA_KIND,
-  TRIBE_CHANNEL_ACCESS_SCOPE,
 } from "@/src/modules/messages/constants/message-round";
 import { VIDEO_PROVIDER } from "@/src/modules/shared/domain/value-objects/video-provider";
 
@@ -29,15 +29,6 @@ import { VIDEO_PROVIDER } from "@/src/modules/shared/domain/value-objects/video-
 
 const instantSchema = z.iso.datetime({ offset: true });
 const countSchema = z.int().nonnegative();
-
-const tribeChannelSchema = z.object({
-  accessScope: z.enum(TRIBE_CHANNEL_ACCESS_SCOPE),
-  emoji: z.string(),
-  id: z.string().min(1),
-  name: z.string(),
-  slug: z.string().min(1),
-  sortOrder: z.number(),
-}) satisfies z.ZodType<TribeChannelResult>;
 
 const tribeRoundAuthorSchema = z.object({
   avatarFallback: z.string(),

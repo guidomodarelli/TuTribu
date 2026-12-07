@@ -1,3 +1,4 @@
+import { channelSaveResponseSchema } from "@/src/modules/messages/application/results/tribe-channel-public-dto-schemas";
 import {
   TRIBE_CHANNEL_MUTATION_STATUS,
   TRIBE_CHANNEL_NAME,
@@ -29,7 +30,7 @@ const CHANNEL_ROUTE_LOG = {
 } as const;
 
 const CHANNEL_ROUTE_RESPONSE = {
-  channelHasMessagesMessage: "Elegí otro canal para mover las mensajes.",
+  channelHasMessagesMessage: "Elegí otro canal para mover los mensajes.",
   deleteSuccessMessage: "Canal eliminado.",
   duplicateSlugMessage: "Ya existe un canal con ese nombre.",
   forbiddenMessage: "No tenés permisos para gestionar canales.",
@@ -38,7 +39,7 @@ const CHANNEL_ROUTE_RESPONSE = {
     `Definí un nombre de hasta ${TRIBE_CHANNEL_NAME.maxLength} caracteres y elegí un ícono para el canal.`,
   invalidSortOrderMessage: "El orden del canal es inválido.",
   lastChannelMessage: "La tribu necesita al menos un canal.",
-  movedAndDeletedMessage: "Canal eliminado y mensajes movidas.",
+  movedAndDeletedMessage: "Canal eliminado y mensajes movidos.",
   notFoundMessage: "No pudimos encontrar el canal.",
   unauthorizedMessage: "Iniciá sesión para gestionar canales.",
   unexpectedDeleteMessage: "No pudimos eliminar el canal. Intentá de nuevo.",
@@ -115,10 +116,10 @@ function createPatchResultResponse(result: UpdateTribeChannelResult, slug: strin
     revalidateTribeRoundCache(slug);
 
     return createRouteJsonResponse(
-      {
+      channelSaveResponseSchema.parse({
         channel: result.channel,
         message: CHANNEL_ROUTE_RESPONSE.updateSuccessMessage,
-      },
+      }),
       HTTP_STATUS.ok
     );
   }

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /** Exercises real browser metadata persistence without restoring consent or mocking platform libraries. @module notification-recovery-intent-store-tests */
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
