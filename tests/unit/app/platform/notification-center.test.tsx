@@ -87,6 +87,13 @@ function respondWith(body: unknown, status = 200) {
   );
 }
 
+const RPC_UNREAD_COUNT = "/api/trpc/notifications.unreadCount";
+const RPC_MARK_ALL_READ = "/api/trpc/notifications.markAllRead";
+
+function rpcSuccess(data: unknown): Response {
+  return jsonResponse({ result: { data } });
+}
+
 function renderCenter(initialInbox: NotificationInboxResponse | null = inbox) {
   return render(<NotificationCenter initialInbox={initialInbox} />, { wrapper: RouterProvider });
 }
@@ -172,8 +179,14 @@ describe("NotificationCenter", () => {
     const user = userEvent.setup();
 
     respondWith(inbox);
-    respondWith({ message: "No pudimos marcar la notificación como leída. Intentá de nuevo." }, 500);
-    respondWith({ unreadCount: 0 });
+    respondWith({
+      error: {
+        code: -32603,
+        data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
+        message: "No pudimos marcar la notificación como leída. Intentá de nuevo.",
+      },
+    }, 500);
+    respondWith({ result: { data: { unreadCount: 0 } } });
     renderCenter();
     await user.click(screen.getByRole("button", { name: "Notificaciones, 2 sin leer" }));
     await user.click(await screen.findByRole("button", { name: "Marcar todas como leídas" }));
@@ -189,7 +202,7 @@ describe("NotificationCenter", () => {
       expect(screen.getByRole("button", { name: "Notificaciones" })).toBeInTheDocument()
     );
     expect(global.fetch).toHaveBeenCalledWith(
-      "/api/notifications/read-all",
+      RPC_MARK_ALL_READ,
       expect.objectContaining({ method: "POST" })
     );
     expect(router.refresh).not.toHaveBeenCalled();
@@ -214,13 +227,13 @@ describe("NotificationCenter", () => {
         return json(serverInbox);
       }
 
-      if (url === "/api/notifications/read-all") {
+      if (url === RPC_MARK_ALL_READ) {
         serverInbox = {
           notifications: inbox.notifications.map((notification) => ({ ...notification, readAt })),
           unreadCount: 0,
         };
 
-        return json({ unreadCount: 0 });
+        return rpcSuccess({ unreadCount: 0 });
       }
 
       if (url === `/api/notifications/${FIRST_ID}` && init?.method === "PATCH") {
@@ -285,14 +298,14 @@ describe("NotificationCenter", () => {
         return Promise.resolve(json(serverInbox));
       }
 
-      if (url === "/api/notifications/read-all") {
+      if (url === RPC_MARK_ALL_READ) {
         return new Promise<Response>((resolve) => {
           settlePendingMarkAll = () => {
             serverInbox = {
               notifications: inbox.notifications.map((notification) => ({ ...notification, readAt })),
               unreadCount: 0,
             };
-            resolve(json({ unreadCount: 0 }));
+            resolve(rpcSuccess({ unreadCount: 0 }));
           };
         });
       }
@@ -421,8 +434,8 @@ describe("NotificationCenter", () => {
         );
       }
 
-      if (url === "/api/notifications/unread-count") {
-        return Promise.resolve(json({ unreadCount: 0 }));
+      if (url === RPC_UNREAD_COUNT) {
+        return Promise.resolve(rpcSuccess({ unreadCount: 0 }));
       }
 
       if (init?.method === "PATCH") {
@@ -463,7 +476,7 @@ describe("NotificationCenter", () => {
       expect(screen.getByRole("button", { name: "Notificaciones" })).toBeInTheDocument()
     );
     expect(global.fetch).toHaveBeenCalledWith(
-      "/api/notifications/unread-count",
+      RPC_UNREAD_COUNT,
       expect.objectContaining({ cache: "no-store" })
     );
     expect(router.refresh).not.toHaveBeenCalled();
@@ -482,9 +495,9 @@ describe("NotificationCenter", () => {
         return Promise.resolve(json(inbox));
       }
 
-      if (url === "/api/notifications/unread-count") {
+      if (url === RPC_UNREAD_COUNT) {
         return new Promise<Response>((resolve) => {
-          staleCountReleases.push(() => resolve(json({ unreadCount: 2 })));
+          staleCountReleases.push(() => resolve(rpcSuccess({ unreadCount: 2 })));
         });
       }
 
@@ -526,9 +539,9 @@ describe("NotificationCenter", () => {
       new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
 
     (global.fetch as Mock).mockImplementation((url: string) => {
-      if (url === "/api/notifications/unread-count") {
+      if (url === RPC_UNREAD_COUNT) {
         return new Promise<Response>((resolve) => {
-          releaseStalePoll = () => resolve(json({ unreadCount: 2 }));
+          releaseStalePoll = () => resolve(rpcSuccess({ unreadCount: 2 }));
         });
       }
 
@@ -567,8 +580,8 @@ describe("NotificationCenter", () => {
         });
       }
 
-      if (url === "/api/notifications/unread-count") {
-        return Promise.resolve(json({ unreadCount: 4 }));
+      if (url === RPC_UNREAD_COUNT) {
+        return Promise.resolve(rpcSuccess({ unreadCount: 4 }));
       }
 
       return Promise.reject(new Error(`Unexpected request ${url}`));
@@ -657,7 +670,7 @@ describe("NotificationCenter", () => {
 
   it("polls only the unread count while the tab is visible", async () => {
     vi.useFakeTimers();
-    respondWith({ unreadCount: 5 });
+    respondWith({ result: { data: { unreadCount: 5 } } });
     renderCenter();
 
     await act(async () => {
@@ -665,7 +678,7 @@ describe("NotificationCenter", () => {
     });
 
     expect(global.fetch).toHaveBeenCalledWith(
-      "/api/notifications/unread-count",
+      RPC_UNREAD_COUNT,
       expect.objectContaining({ cache: "no-store" })
     );
     expect(screen.getByRole("button", { name: "Notificaciones, 5 sin leer" })).toBeInTheDocument();
@@ -673,7 +686,7 @@ describe("NotificationCenter", () => {
 
   it("ignores an unusable response body instead of trusting it", async () => {
     vi.useFakeTimers();
-    respondWith({ unreadCount: "muchas" });
+    respondWith({ result: { data: { unreadCount: "muchas" } } });
     renderCenter();
 
     await act(async () => {

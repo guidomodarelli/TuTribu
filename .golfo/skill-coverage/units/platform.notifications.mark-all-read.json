@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "id": "platform.notifications.mark-all-read",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Plataforma",
+    "page": "Navegación",
+    "section": "Notificaciones",
+    "subflow": "Marcar todas como leídas"
+  },
+  "description": "Operación de la campana de notificaciones conectada al router interno de tRPC.",
+  "routes": [],
+  "entries": [
+    {
+      "path": "hooks/use-notification-center.ts",
+      "symbol": "useNotificationCenter"
+    },
+    {
+      "path": "lib/notifications/notifications-api-client.ts",
+      "symbol": "markAllNotificationsReadRequest"
+    },
+    {
+      "path": "app/api/trpc/[procedure]/route.ts",
+      "symbol": "POST"
+    }
+  ],
+  "dependsOn": [
+    {
+      "path": "src/modules/notifications/setup.ts",
+      "role": "server",
+      "symbol": "buildNotificationsModule",
+      "reason": "Dependencia del contexto autenticado y de los casos de uso de notificaciones."
+    },
+    {
+      "path": "src/modules/notifications/infrastructure/repositories/postgres-notification-repository.ts",
+      "role": "server",
+      "symbol": "PostgresNotificationRepository",
+      "reason": "Dependencia del contexto autenticado y de los casos de uso de notificaciones."
+    },
+    {
+      "path": "src/modules/auth/setup.ts",
+      "role": "server",
+      "symbol": "buildAuthModule",
+      "reason": "Dependencia del contexto autenticado y de los casos de uso de notificaciones."
+    },
+    {
+      "path": "src/modules/auth/infrastructure/repositories/better-auth-session-repository.ts",
+      "role": "server",
+      "symbol": "BetterAuthSessionRepository",
+      "reason": "Dependencia del contexto autenticado y de los casos de uso de notificaciones."
+    },
+    {
+      "path": "src/modules/auth/infrastructure/composition/authenticated-account-provider.ts",
+      "role": "server",
+      "symbol": "createRequestAuthenticatedAccountProvider",
+      "reason": "Dependencia del contexto autenticado y de los casos de uso de notificaciones."
+    }
+  ],
+  "origin": "curated"
+}

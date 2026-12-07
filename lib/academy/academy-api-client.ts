@@ -19,6 +19,7 @@ import { BROWSER_REQUEST_TIMEOUT_MESSAGE } from "@/src/constants/browser-request
 import {
   academyAccessStatusDtoSchema,
   academyBonusResultDtoSchema,
+  academyBonusRevokeDtoSchema,
   academyCancelRenewalDtoSchema,
   academyCheckoutDtoSchema,
   academyMembersPageDtoSchema,
@@ -106,7 +107,7 @@ async function requestAcademyApi<TData>(input: {
   body?: unknown;
   method: (typeof HTTP_METHOD)[keyof typeof HTTP_METHOD];
   path: string;
-  schema: z.ZodType<TData> | null;
+  schema: z.ZodType<TData>;
   signal?: AbortSignal;
 }): Promise<AcademyApiResult<TData>> {
   // A hung response ends at the deadline with its own copy instead of leaving the action in progress forever.
@@ -128,7 +129,7 @@ async function sendAcademyApiRequest<TData>(input: {
   body?: unknown;
   method: (typeof HTTP_METHOD)[keyof typeof HTTP_METHOD];
   path: string;
-  schema: z.ZodType<TData> | null;
+  schema: z.ZodType<TData>;
   signal: AbortSignal;
 }): Promise<AcademyApiResult<TData>> {
   let response: Response;
@@ -148,14 +149,14 @@ async function sendAcademyApiRequest<TData>(input: {
 
   const body: unknown = await response.json().catch(() => null);
 
-  // A body read cut by the caller or the deadline never completed: without this, a null-schema call would read as success.
+  // A body read cut by the caller or the deadline never completed.
   if (input.signal.aborted) {
     return { isSuccess: false, message: ACADEMY_API_FALLBACK_MESSAGE, status: 0 };
   }
 
   if (!response.ok) {
     const conflict =
-      response.status === HTTP_STATUS_CONFLICT && input.schema
+      response.status === HTTP_STATUS_CONFLICT
         ? input.schema.safeParse(body)
         : null;
 
@@ -167,18 +168,12 @@ async function sendAcademyApiRequest<TData>(input: {
     };
   }
 
-  if (!input.schema) {
-    return { data: body as TData, isSuccess: true, status: response.status };
-  }
-
   const parsed = input.schema.safeParse(body);
 
   return parsed.success
     ? { data: parsed.data, isSuccess: true, status: response.status }
     : { isSuccess: false, message: ACADEMY_API_FALLBACK_MESSAGE, status: response.status };
 }
-
-type MessageBody = { message?: string | null; status?: string };
 
 /** Explicit confirmed entry returns the real admission contract and requires the caller's lifecycle signal. */
 export function joinAcademy(tribeSlug: string, input: AdmissionBrowserSubmission, signal: AbortSignal): Promise<AdmissionBrowserResult<AdmissionOutcomeDto | AdmissionStartedResponse>>;
@@ -385,13 +380,13 @@ export function grantAcademyBonus(
 }
 
 export function revokeAcademyBonus(tribeSlug: string, grantId: string, reason: string) {
-  return requestAcademyApi<MessageBody>({
+  return requestAcademyApi({
     body: { reason },
     method: HTTP_METHOD.post,
     path: tribePath(
       tribeSlug,
       `${API_PATH.academy}${API_PATH.bonuses}/${encodeURIComponent(grantId)}${API_PATH.revoke}`
     ),
-    schema: null,
+    schema: academyBonusRevokeDtoSchema,
   });
 }

@@ -90,7 +90,6 @@ const MANAGEMENT_COPY = {
   grantLegacy: "Legado",
   grantPaid: "Pago",
   grantRevoked: "revocado",
-  bonusRevoked: "La bonificación quedó revocada.",
   grantUntil: "hasta el",
   grantUnbounded: "sin vencimiento",
   instructionsLabel: "Instrucciones",
@@ -1645,7 +1644,7 @@ function RevokeBonusDialog({
     }
 
     onRevoked();
-    toast.success(result.data.message ?? MANAGEMENT_COPY.bonusRevoked);
+    toast.success(result.data.message);
     onClose();
   });
 

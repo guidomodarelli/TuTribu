@@ -1,4 +1,7 @@
 import type { z } from "zod";
+import { TRPCClientError } from "@trpc/client";
+
+import { browserTrpc } from "@/lib/trpc/browser-client";
 
 import { ROUTES } from "@/src/constants/routes";
 import {
@@ -22,16 +25,13 @@ export type NotificationRequestResult<TData> =
   | { isSuccess: false; message: string | null };
 
 const NOTIFICATION_ENDPOINT = {
-  markAllReadPath: "/read-all",
   separator: "/",
-  unreadCountPath: "/unread-count",
 } as const;
 
 const HTTP_REQUEST = {
   contentTypeHeader: "Content-Type",
   jsonContentType: "application/json",
   methodPatch: "PATCH",
-  methodPost: "POST",
 } as const;
 
 const NO_STORE_CACHE: RequestCache = "no-store";
@@ -74,19 +74,30 @@ export async function fetchNotificationInboxRequest(input: {
   return result.isSuccess ? { inbox: result.dto, isSuccess: true } : result;
 }
 
-/**
- * Loads only the unread badge count (polling path).
- */
-export async function fetchUnreadNotificationCountRequest(input: {
+/** Converts the typed RPC response to the browser adapter's existing result contract. */
+async function readNotificationCountFromRpc(
+  request: () => Promise<{ unreadCount: number }>
+): Promise<NotificationRequestResult<{ unreadCount: number }>> {
+  try {
+    const dto = notificationUnreadCountSchema.safeParse(await request());
+    return dto.success
+      ? { isSuccess: true, unreadCount: dto.data.unreadCount }
+      : { isSuccess: false, message: null };
+  } catch (error) {
+    const failure = notificationMessageResponseSchema.safeParse(
+      error instanceof TRPCClientError && error.data ? error : null
+    );
+    return { isSuccess: false, message: failure.success ? failure.data.message : null };
+  }
+}
+
+/** Loads only the unread badge count and aborts obsolete requests. */
+export function fetchUnreadNotificationCountRequest(input: {
   signal?: AbortSignal;
 }): Promise<NotificationRequestResult<{ unreadCount: number }>> {
-  const response = await fetch(ROUTES.api.notifications + NOTIFICATION_ENDPOINT.unreadCountPath, {
-    cache: NO_STORE_CACHE,
-    signal: input.signal,
-  });
-  const result = await readNotificationResponse(response, notificationUnreadCountSchema);
-
-  return result.isSuccess ? { isSuccess: true, unreadCount: result.dto.unreadCount } : result;
+  return readNotificationCountFromRpc(() =>
+    browserTrpc.notifications.unreadCount.query(undefined, { signal: input.signal })
+  );
 }
 
 /**
@@ -116,14 +127,8 @@ export async function markNotificationReadRequest(input: {
 /**
  * "Marcar todas como leídas".
  */
-export async function markAllNotificationsReadRequest(): Promise<
+export function markAllNotificationsReadRequest(): Promise<
   NotificationRequestResult<{ unreadCount: number }>
 > {
-  const response = await fetch(ROUTES.api.notifications + NOTIFICATION_ENDPOINT.markAllReadPath, {
-    cache: NO_STORE_CACHE,
-    method: HTTP_REQUEST.methodPost,
-  });
-  const result = await readNotificationResponse(response, notificationMarkReadResponseSchema);
-
-  return result.isSuccess ? { isSuccess: true, unreadCount: result.dto.unreadCount } : result;
+  return readNotificationCountFromRpc(() => browserTrpc.notifications.markAllRead.mutate());
 }

@@ -221,12 +221,24 @@ describe("tribe courses pages", () => {
     });
   });
 
-  it("marks active leaders as course managers on the empty catalog", async () => {
+  it("marks authorized course managers on the empty catalog", async () => {
+    getTribeCourses.mockResolvedValue({
+      courses: [],
+      viewerPermissions: { canManageCourses: true },
+    });
     render(await TribeCoursesPage(buildPageProps()));
 
     expect(screen.getByRole("heading", { name: "Cursos" })).toBeInTheDocument();
     expect(screen.getByTestId("course-management-permission")).toHaveTextContent(
       "canManageCourses:true"
+    );
+  });
+
+  it("uses the course permission even when an earlier membership read still says leader", async () => {
+    render(await TribeCoursesPage(buildPageProps()));
+
+    expect(screen.getByTestId("course-management-permission")).toHaveTextContent(
+      "canManageCourses:false"
     );
   });
 

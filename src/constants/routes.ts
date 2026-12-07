@@ -26,6 +26,7 @@ function buildTribeSectionRoute(slug: string, section: string): string {
 export const ROUTES = {
   api: {
     notifications: "/api/notifications",
+    trpc: "/api/trpc",
     tribes: "/api/tribes",
   },
   auth: {

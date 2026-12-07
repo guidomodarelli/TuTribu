@@ -111,7 +111,6 @@ const TRIBE_STORY_MANAGEMENT_COPY = {
   removeMediaTitle: "Eliminar recurso",
   requiredContent: "Escribí la historia antes de guardar.",
   saveButton: "Guardar",
-  saveSuccess: "Historia actualizada.",
   savingButton: "Guardando...",
   title: "Historia",
   toolbarAriaLabel: "Formato del texto",
