@@ -1,4 +1,5 @@
-import { TRIBE_INVITATION_STATUS } from "@/src/modules/tribes/constants/tribe-invitations";
+import { tribeInvitationEditResponseSchema } from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
+import { TRIBE_INVITATION_EDIT_COPY, TRIBE_INVITATION_STATUS } from "@/src/modules/tribes/constants/tribe-invitations";
 import { resolvePublicAppBaseUrl } from "@/src/modules/shared/infrastructure/backend/public-app-base-url";
 import {
   createRouteJsonResponse,
@@ -15,13 +16,10 @@ const INVITATION_ASSOCIATION_ROUTE_LOG = {
 
 const INVITATION_ASSOCIATION_ROUTE_RESPONSE = {
   forbiddenMessage: "No tenés permisos para gestionar invitaciones.",
-  invalidInputMessage:
-    "El plan elegido no es válido para esta invitación. Refrescá y volvé a intentar.",
   notFoundMessage: "No pudimos encontrar la invitación.",
   unauthorizedMessage: "Iniciá sesión para gestionar invitaciones.",
   unexpectedMessage:
     "No pudimos actualizar el plan de la invitación. Intentá de nuevo.",
-  updatedMessage: "Plan asociado actualizado.",
 } as const;
 
 const INVITATION_ASSOCIATION_ROUTE_FIELD = {
@@ -71,15 +69,15 @@ export async function PATCH(
       switch (result.status) {
         case TRIBE_INVITATION_STATUS.updated:
           return createRouteJsonResponse(
-            {
+            tribeInvitationEditResponseSchema.parse({
               invitation: result.invitation,
-              message: INVITATION_ASSOCIATION_ROUTE_RESPONSE.updatedMessage,
-            },
+              message: TRIBE_INVITATION_EDIT_COPY.planUpdated,
+            }),
             HTTP_STATUS.ok
           );
         case TRIBE_INVITATION_STATUS.invalid:
           return createRouteJsonResponse(
-            { message: INVITATION_ASSOCIATION_ROUTE_RESPONSE.invalidInputMessage },
+            { message: TRIBE_INVITATION_EDIT_COPY.invalidPlan },
             HTTP_STATUS.badRequest
           );
         case TRIBE_INVITATION_STATUS.notFound:

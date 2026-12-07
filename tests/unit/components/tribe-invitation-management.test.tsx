@@ -192,16 +192,12 @@ describe("TribeInvitationManagement", () => {
   it("changes the plan associated with an existing invitation", async () => {
     const user = userEvent.setup();
 
-    (global.fetch as Mock).mockResolvedValueOnce({
-      json: async () => ({
-        invitation: {
-          ...baseInvitation,
-          subscriptionAssociation: { type: "free" },
-        },
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({
+      result: { data: {
+        invitation: { ...baseInvitation, subscriptionAssociation: { type: "free" } },
         message: "Plan asociado actualizado.",
-      }),
-      ok: true,
-    });
+      } },
+    }));
 
     render(
       <TribeInvitationManagement
@@ -224,16 +220,60 @@ describe("TribeInvitationManagement", () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        `/api/tribes/matematica-pro/invitations/${INVITATION_ID}/subscription-association`,
+        "/api/trpc/invitations.editPlan",
         expect.objectContaining({
           body: JSON.stringify({
+            tribeSlug: "matematica-pro",
+            invitationId: INVITATION_ID,
             subscriptionAssociation: { type: "free" },
           }),
-          method: "PATCH",
+          method: "POST",
         })
       );
     });
     expect(toast.success).toHaveBeenCalledWith("Plan asociado actualizado.");
+  });
+
+  it.each([
+    { action: "Cambiar plan", title: "Cambiar plan asociado" },
+    { action: "Editar canal", title: "Editar canal de referido" },
+  ])("keeps the $action dialog open when the update is not confirmed", async ({ action, title }) => {
+    const user = userEvent.setup();
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({
+      result: { data: { message: "Guardado." } },
+    }));
+
+    render(
+      <TribeInvitationManagement
+        availablePrices={[]}
+        canManagePrices
+        invitations={[baseInvitation]}
+        tribeSlug="matematica-pro"
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Más acciones" }));
+    await user.click(await screen.findByRole("menuitem", { name: action }));
+
+    const dialog = await screen.findByRole("dialog", { name: title });
+    if (action === "Cambiar plan") {
+      await user.click(within(dialog).getByRole("combobox"));
+      await user.click(await screen.findByRole("option", { name: "Plan gratuito" }));
+    } else {
+      await user.type(within(dialog).getByLabelText("Campaña"), "Mayo");
+    }
+    await user.click(within(dialog).getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+      "No pudimos confirmar los cambios del link. Actualizá la pantalla para comprobarlos."
+    ));
+    expect(screen.getByRole("dialog", { name: title })).toBeInTheDocument();
+    if (action === "Cambiar plan") {
+      expect(within(dialog).getByRole("combobox")).toHaveTextContent("Plan gratuito");
+    } else {
+      expect(within(dialog).getByLabelText("Campaña")).toHaveValue("Mayo");
+    }
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("hides price-only association controls when the viewer cannot manage prices", async () => {
@@ -465,17 +505,12 @@ describe("TribeInvitationManagement", () => {
   it("preserves an unspecified channel when editing only the campaign", async () => {
     const user = userEvent.setup();
 
-    (global.fetch as Mock).mockResolvedValueOnce({
-      json: async () => ({
-        invitation: {
-          ...baseInvitation,
-          campaignName: "Lanzamiento mayo",
-          channel: null,
-        },
-        message: "Canal actualizado.",
-      }),
-      ok: true,
-    });
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({
+      result: { data: {
+        invitation: { ...baseInvitation, campaignName: "Lanzamiento mayo", channel: null },
+        message: "Canal de referido actualizado.",
+      } },
+    }));
 
     render(
       <TribeInvitationManagement
@@ -501,18 +536,20 @@ describe("TribeInvitationManagement", () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        `/api/tribes/matematica-pro/invitations/${INVITATION_ID}`,
+        "/api/trpc/invitations.editReferral",
         expect.objectContaining({
           body: JSON.stringify({
+            tribeSlug: "matematica-pro",
+            invitationId: INVITATION_ID,
             campaignName: "Lanzamiento mayo",
             channel: null,
             referrerHandle: null,
           }),
-          method: "PATCH",
+          method: "POST",
         })
       );
     });
-    expect(toast.success).toHaveBeenCalledWith("Canal actualizado.");
+    expect(toast.success).toHaveBeenCalledWith("Canal de referido actualizado.");
     expect(
       within(
         screen.getByRole("list", { name: "Invitaciones activas" })

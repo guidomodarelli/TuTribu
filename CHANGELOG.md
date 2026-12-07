@@ -14,6 +14,7 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 ### Fixed
 
+- En Invitaciones, el formulario conserva el plan o los datos de referido que estabas editando si TuTribu no puede confirmar el guardado.
 - Cuando TuTribu no puede confirmar una revocación, el link de invitación sigue visible en la lista.
 - En Eventos, los comentarios siguen visibles si TuTribu no puede confirmar que se eliminaron.
 - Los ajustes de logo y portada conservan el borrador si falta la confirmación de guardado. Un pedido incompleto ya no quita imágenes.
