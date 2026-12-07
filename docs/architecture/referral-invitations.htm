@@ -128,7 +128,7 @@ code{font-family:'DM Mono',monospace;background:#f0ede6;padding:1px 5px;border-r
   <div class="section-num">06</div>
   <div class="section-title">UI / rutas</div>
   <p>La experiencia de gestión se mantiene en las superficies de invitaciones y agrega una página específica de métricas.</p>
-  <p>La creación exige únicamente el plan asociado. El selector ofrece el plan actual, la entrada gratuita y los precios activos de membresía según el rol. Si un precio específico deja de ser válido antes del guardado, la API devuelve <code>plan_unavailable</code> y el formulario señala el selector. El canal, la campaña y el referente pueden quedar vacíos.</p>
+  <p>La creación exige únicamente el plan asociado. El selector ofrece el plan actual, la entrada gratuita y los precios activos de membresía según el rol. El formulario crea el enlace con <code>invitations.create</code>, el procedimiento tRPC interno. Si un precio específico deja de ser válido antes del guardado, el procedimiento devuelve un conflicto y el formulario señala el selector. La ruta HTTP anterior se conserva para quien todavía la usa. El canal, la campaña y el referente pueden quedar vacíos.</p>
   <ul>
     <li><code>app/api/tribes/[slug]/invitations/route.ts</code> acepta <code>channel</code>, <code>campaignName</code> y <code>referrerHandle</code> opcionales en el body del <code>POST</code>.</li>
     <li><code>app/api/tribes/[slug]/invitations/[invitationId]/route.ts</code> permite editar metadatos mediante un <code>PATCH</code> nuevo o una extensión del flujo de <code>subscription_association</code>.</li>

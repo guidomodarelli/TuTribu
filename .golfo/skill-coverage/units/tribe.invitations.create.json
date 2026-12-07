@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "id": "tribe.invitations.create",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Tribu",
+    "page": "Invitaciones",
+    "section": "Enlaces",
+    "subflow": "Crear una invitación"
+  },
+  "description": "El formulario elige un plan, permite omitir los datos de referido y crea un enlace mediante tRPC.",
+  "routes": [
+    "/[slug]/invitaciones"
+  ],
+  "entries": [
+    {
+      "path": "components/tribes/tribe-invitation-management/index.tsx",
+      "symbol": "useCreateInvitationDialog"
+    },
+    {
+      "path": "app/api/trpc/[procedure]/route.ts",
+      "symbol": "POST"
+    }
+  ],
+  "dependsOn": [
+    {
+      "path": "src/modules/tribes/setup.ts",
+      "role": "server",
+      "symbol": "buildTribesModule",
+      "reason": "Dependencia de la composición de autenticación y creación del enlace."
+    },
+    {
+      "path": "src/modules/tribes/infrastructure/repositories/postgres-tribe-invitation-repository.ts",
+      "role": "server",
+      "symbol": "PostgresTribeInvitationRepository",
+      "reason": "Dependencia de la composición de autenticación y creación del enlace."
+    },
+    {
+      "path": "src/modules/auth/setup.ts",
+      "role": "server",
+      "symbol": "buildAuthModule",
+      "reason": "Dependencia de la composición de autenticación y creación del enlace."
+    },
+    {
+      "path": "src/modules/auth/infrastructure/repositories/better-auth-session-repository.ts",
+      "role": "server",
+      "symbol": "BetterAuthSessionRepository",
+      "reason": "Dependencia de la composición de autenticación y creación del enlace."
+    },
+    {
+      "path": "src/modules/auth/infrastructure/composition/authenticated-account-provider.ts",
+      "role": "server",
+      "symbol": "createRequestAuthenticatedAccountProvider",
+      "reason": "Dependencia de la composición de autenticación y creación del enlace."
+    }
+  ],
+  "origin": "curated"
+}

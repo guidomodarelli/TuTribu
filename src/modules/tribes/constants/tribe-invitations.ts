@@ -37,3 +37,13 @@ export const TRIBE_INVITATION_CHANNEL = {
   whatsapp: "whatsapp",
   youtube: "youtube",
 } as const;
+
+
+/** Safe feedback shared by both invitation creation transports. */
+export const TRIBE_INVITATION_CREATION_COPY = {
+  created: "Link de invitación creado.",
+  forbidden: "No tenés permisos para gestionar invitaciones.",
+  notFound: "No pudimos encontrar la tribu.",
+  planUnavailable: "Este plan ya no está disponible para invitaciones. Elegí otro plan asociado.",
+  unauthorized: "Iniciá sesión para gestionar invitaciones.",
+} as const;

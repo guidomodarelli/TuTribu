@@ -1,7 +1,7 @@
 /** @vitest-environment node */
 import { createTRPCClient, httpLink, routerType } from "@trpc/client";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { appRouter, type AppRouter, type TrpcRequestContext } from "@/app/api/trpc/router";
 import { ROUTES } from "@/src/constants/routes";
@@ -14,6 +14,8 @@ type RpcOverrides = Partial<Omit<TrpcRequestContext, "notifications">> & {
 
 const NOTIFICATION_ID = "af24233e-0299-4db8-b036-3bc0d81db363";
 
+afterEach(() => vi.unstubAllEnvs());
+
 function setupRpc({ notifications, ...context }: RpcOverrides = {}) {
   const getUnreadNotificationCount = vi.fn(async () => ({ unreadCount: 3 }));
   const markAllNotificationsRead = vi.fn(async () => ({ unreadCount: 0 }));
@@ -24,6 +26,7 @@ function setupRpc({ notifications, ...context }: RpcOverrides = {}) {
   const routerContext = {
     authenticated: true,
     originAllowed: true,
+    tribes: { createTribeInvitation: async () => ({ status: "forbidden" as const }) },
     notifications: { getNotificationInbox, getUnreadNotificationCount, markAllNotificationsRead, markNotificationRead, ...notifications },
     ...context,
   };
@@ -120,6 +123,55 @@ describe("notification RPC", () => {
     await expect(client.notifications.unreadCount.query()).rejects.toMatchObject({
       data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
       message: "No pudimos completar la solicitud. Intentá de nuevo.",
+    });
+  });
+});
+
+describe("invitation creation RPC", () => {
+  const tribeSlug = "matematica-pro";
+
+  it("accepts only the associated plan and returns the saved link", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://tutribu.example.test");
+    const invitationUrl = "https://tutribu.example.test/matematica-pro/invitar/example";
+    const createTribeInvitation = vi.fn<TrpcRequestContext["tribes"]["createTribeInvitation"]>(async () => ({
+      invitation: {
+        campaignName: null,
+        channel: null,
+        createdAt: "2026-12-07T01:00:00Z",
+        createdByName: null,
+        id: "test-invitation",
+        invitationUrl,
+        referrerHandle: null,
+        subscriptionAssociation: { type: "free" },
+      },
+      invitationUrl,
+      status: "created",
+    }));
+    const { client } = setupRpc({ tribes: { createTribeInvitation } });
+
+    await expect(client.invitations.create.mutate({
+      tribeSlug,
+      subscriptionAssociation: { type: "free" },
+    })).resolves.toMatchObject({ invitationUrl, invitation: { subscriptionAssociation: { type: "free" } } });
+    expect(createTribeInvitation).toHaveBeenCalledExactlyOnceWith({
+      baseUrl: "https://tutribu.example.test",
+      tribeSlug,
+      subscriptionAssociation: { type: "free" },
+    });
+  });
+
+  it("answers conflict when the selected plan was removed before submission", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://tutribu.example.test");
+    const { client } = setupRpc({
+      tribes: { createTribeInvitation: async () => ({ status: "plan_unavailable" }) },
+    });
+
+    await expect(client.invitations.create.mutate({
+      tribeSlug,
+      subscriptionAssociation: { type: "specific", priceId: NOTIFICATION_ID },
+    })).rejects.toMatchObject({
+      data: { code: "CONFLICT", httpStatus: 409 },
+      message: "Este plan ya no está disponible para invitaciones. Elegí otro plan asociado.",
     });
   });
 });
