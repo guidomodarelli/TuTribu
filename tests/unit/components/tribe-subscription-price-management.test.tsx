@@ -1780,10 +1780,60 @@ describe("TribeSubscriptionPriceManagement", () => {
     });
   });
 
+  const selectedPriceId = "925cbccd-c162-47eb-a95e-10c2bc1db42b";
+
+  it.each([
+    { productKey: "membership" as const, confirmation: "missing" },
+    { productKey: "academy" as const, confirmation: "saved" },
+  ])("preserves free entry for a $productKey price whose confirmation is $confirmation", async ({ productKey, confirmation }) => {
+    const user = userEvent.setup();
+    const price = { ...activePrice, id: selectedPriceId, productKey, trial: null };
+    global.fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        canceledPriceIds: [],
+        freeJoinIsCurrent: true,
+        message: PROVIDER_PLANS_VERIFIED_MESSAGE,
+        prices: [price],
+        verifiedCount: 1,
+      }))
+      .mockResolvedValueOnce(Response.json({
+        result: { data: {
+          message: "Precio marcado como actual.",
+          ...(confirmation === "saved" ? { price: { id: selectedPriceId, isCurrent: true, productKey } } : {}),
+        } },
+      }));
+
+    render(
+      <TribeSubscriptionPriceManagement
+        freeJoinIsCurrent
+        openFreeJoinEnabled={false}
+        canManagePrices
+        isMercadoPagoConnected
+        prices={[price]}
+        statusMessage={null}
+        tribeSlug="matematica-pro"
+      />
+    );
+
+    await waitForLoadVerification();
+    const toggle = screen.getByRole("switch", { name: /permitir unirse sin invitación/i });
+    expect(toggle).toBeEnabled();
+    await user.click(screen.getAllByRole("button", { name: "Marcar como actual" })[1]);
+
+    if (confirmation === "missing") {
+      await waitFor(() => expect(toast.error).toHaveBeenCalled());
+      expect(toast.success).not.toHaveBeenCalled();
+    } else {
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Precio marcado como actual."));
+    }
+    expect(toggle).toBeEnabled();
+  });
+
   it("should enable free join selection after marking a paid price as current", async () => {
     const user = userEvent.setup();
     const paidPrice = {
       ...activePrice,
+      id: selectedPriceId,
       isCurrent: false,
     };
     global.fetch = vi
@@ -1797,16 +1847,12 @@ describe("TribeSubscriptionPriceManagement", () => {
         }),
         ok: true,
       })
-      .mockResolvedValueOnce({
-        json: async () => ({
+      .mockResolvedValueOnce(Response.json({
+        result: { data: {
           message: "Precio marcado como actual.",
-          price: {
-            ...paidPrice,
-            isCurrent: true,
-          },
-        }),
-        ok: true,
-      }) as Mock;
+          price: { id: selectedPriceId, isCurrent: true, productKey: "membership" },
+        } },
+      }));
 
     render(
       <TribeSubscriptionPriceManagement openFreeJoinEnabled={false}
@@ -1838,8 +1884,9 @@ describe("TribeSubscriptionPriceManagement", () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenLastCalledWith(
-        "/api/tribes/matematica-pro/subscriptions/prices/price-1/make-current",
+        "/api/trpc/subscriptions.selectCurrentPrice",
         expect.objectContaining({
+          body: JSON.stringify({ priceId: selectedPriceId, tribeSlug: "matematica-pro" }),
           method: "POST",
         })
       );

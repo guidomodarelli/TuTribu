@@ -38,6 +38,10 @@ import {
   tribeInvitationEditResponseSchema,
   tribeInvitationRevocationResponseSchema,
 } from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
+import { currentSubscriptionPriceResponseSchema } from "@/src/modules/subscriptions/application/results/current-subscription-price-public-dto-schema";
+import type { TribeSubscriptionPriceMutationResult } from "@/src/modules/subscriptions/application/results/tribe-subscription-price-result";
+import { CURRENT_SUBSCRIPTION_PRICE_COPY } from "@/src/modules/subscriptions/constants/current-subscription-price";
+import { selectCurrentSubscriptionPriceInputSchema } from "@/src/modules/subscriptions/infrastructure/api/current-subscription-price-request-schema";
 import { mercadoPagoAccountLabelResponseSchema } from "@/src/modules/subscriptions/application/results/mercado-pago-account-label-public-dto-schemas";
 import { MERCADO_PAGO_ACCOUNT_LABEL_COPY } from "@/src/modules/subscriptions/constants/mercado-pago-account-label";
 import { TRIBE_SUBSCRIPTION_PRICE_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
@@ -53,7 +57,10 @@ export type TrpcRequestContext = {
   channels: Pick<RequestModules["messages"]["useCases"], "createTribeChannel" | "updateTribeChannel" | "deleteTribeChannel">;
   originAllowed: boolean;
   revalidateChannels: (tribeSlug: string) => void;
-  subscriptions: Pick<RequestModules["subscriptions"]["useCases"], "updateTribePaymentIntegrationAccountLabel">;
+  subscriptions: Pick<
+    RequestModules["subscriptions"]["useCases"],
+    "makeTribeSubscriptionPriceCurrent" | "updateTribePaymentIntegrationAccountLabel"
+  >;
   tribes: Pick<
     RequestModules["tribes"]["useCases"],
     | "createTribeInvitation"
@@ -196,6 +203,54 @@ function confirmAccountLabelUpdate(result: TribePaymentIntegrationResult) {
   throw new TRPCError({ code: ACCOUNT_LABEL_RPC_FAILURE[reason], cause: new AccountLabelUpdateError(reason) });
 }
 
+const CURRENT_SUBSCRIPTION_PRICE_PROCEDURE = "subscriptions.selectCurrentPrice";
+const CURRENT_SUBSCRIPTION_PRICE_RPC_MESSAGE: Partial<Record<TRPCError["code"], string>> = {
+  BAD_REQUEST: CURRENT_SUBSCRIPTION_PRICE_COPY.invalidInput,
+  FORBIDDEN: CURRENT_SUBSCRIPTION_PRICE_COPY.forbidden,
+  INTERNAL_SERVER_ERROR: CURRENT_SUBSCRIPTION_PRICE_COPY.unexpected,
+  NOT_FOUND: CURRENT_SUBSCRIPTION_PRICE_COPY.notFound,
+  UNAUTHORIZED: CURRENT_SUBSCRIPTION_PRICE_COPY.unauthorized,
+};
+
+const CURRENT_PRICE_CONFIRMATION_MISSING = "current_price_confirmation_missing";
+type CurrentPriceFailureCode =
+  | Exclude<TribeSubscriptionPriceMutationResult["status"], typeof TRIBE_SUBSCRIPTION_PRICE_STATUS.current>
+  | typeof CURRENT_PRICE_CONFIRMATION_MISSING;
+
+/** Preserves the selection outcome for diagnostics at the transport boundary. */
+class CurrentPriceSelectionError extends Error {
+  override name = "CurrentPriceSelectionError";
+
+  constructor(readonly code: CurrentPriceFailureCode) {
+    super("Current subscription price selection was not confirmed");
+  }
+}
+
+const CURRENT_PRICE_RPC_FAILURE: Partial<Record<CurrentPriceFailureCode, TRPCError["code"]>> = {
+  [TRIBE_SUBSCRIPTION_PRICE_STATUS.forbidden]: "FORBIDDEN",
+  [TRIBE_SUBSCRIPTION_PRICE_STATUS.invalidInput]: "BAD_REQUEST",
+  [TRIBE_SUBSCRIPTION_PRICE_STATUS.notFound]: "NOT_FOUND",
+};
+
+/** Only a confirmed price with a known product can change the current selection. */
+function confirmCurrentPriceSelection(result: TribeSubscriptionPriceMutationResult) {
+  if (result.status === TRIBE_SUBSCRIPTION_PRICE_STATUS.current &&
+    result.price.isCurrent && result.price.productKey) {
+    return {
+      message: CURRENT_SUBSCRIPTION_PRICE_COPY.updated,
+      price: { id: result.price.id, isCurrent: true as const, productKey: result.price.productKey },
+    };
+  }
+
+  const reason = result.status === TRIBE_SUBSCRIPTION_PRICE_STATUS.current
+    ? CURRENT_PRICE_CONFIRMATION_MISSING
+    : result.status;
+  throw new TRPCError({
+    code: CURRENT_PRICE_RPC_FAILURE[reason] ?? "INTERNAL_SERVER_ERROR",
+    cause: new CurrentPriceSelectionError(reason),
+  });
+}
+
 const trpc = initTRPC.context<TrpcRequestContext>().create({
   errorFormatter({ error, path, shape }) {
     const invitationMessage = path ? INVITATION_RPC_MESSAGES[path]?.[error.code] : undefined;
@@ -205,9 +260,12 @@ const trpc = initTRPC.context<TrpcRequestContext>().create({
     const accountLabelMessage = path === MERCADO_PAGO_ACCOUNT_LABEL_PROCEDURE
       ? MERCADO_PAGO_ACCOUNT_LABEL_RPC_MESSAGE[error.code]
       : undefined;
+    const currentPriceMessage = path === CURRENT_SUBSCRIPTION_PRICE_PROCEDURE
+      ? CURRENT_SUBSCRIPTION_PRICE_RPC_MESSAGE[error.code]
+      : undefined;
     const message = error.code === "NOT_FOUND" && path === "notifications.markRead"
       ? NOTIFICATION_ROUTE_RESPONSE.notificationNotFoundMessage
-      : invitationMessage ?? channelMessage ?? accountLabelMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
+      : invitationMessage ?? channelMessage ?? accountLabelMessage ?? currentPriceMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
 
     return {
       code: shape.code,
@@ -347,6 +405,12 @@ export const appRouter = trpc.router({
       }),
   }),
   subscriptions: trpc.router({
+    selectCurrentPrice: memberMutation
+      .input(selectCurrentSubscriptionPriceInputSchema)
+      .output(currentSubscriptionPriceResponseSchema)
+      .mutation(async ({ ctx, input }) =>
+        confirmCurrentPriceSelection(await ctx.subscriptions.makeTribeSubscriptionPriceCurrent(input))
+      ),
     updateAccountLabel: memberMutation
       .input(updateMercadoPagoAccountLabelInputSchema)
       .output(mercadoPagoAccountLabelResponseSchema)

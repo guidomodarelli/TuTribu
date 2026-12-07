@@ -9,8 +9,9 @@ import { summarizeErrorCauses } from "@/src/modules/shared/infrastructure/observ
 
 const RPC_URL = "https://tutribu.example.test" + ROUTES.api.trpc;
 
-type RpcOverrides = Partial<Omit<TrpcRequestContext, "notifications" | "tribes">> & {
+type RpcOverrides = Partial<Omit<TrpcRequestContext, "notifications" | "subscriptions" | "tribes">> & {
   notifications?: Partial<TrpcRequestContext["notifications"]>;
+  subscriptions?: Partial<TrpcRequestContext["subscriptions"]>;
   tribes?: Partial<TrpcRequestContext["tribes"]>;
 };
 
@@ -18,7 +19,7 @@ const NOTIFICATION_ID = "af24233e-0299-4db8-b036-3bc0d81db363";
 
 afterEach(() => vi.unstubAllEnvs());
 
-function setupRpc({ notifications, tribes, ...context }: RpcOverrides = {}) {
+function setupRpc({ notifications, subscriptions, tribes, ...context }: RpcOverrides = {}) {
   const getUnreadNotificationCount = vi.fn(async () => ({ unreadCount: 3 }));
   const markAllNotificationsRead = vi.fn(async () => ({ unreadCount: 0 }));
   const getNotificationInbox = vi.fn(async () => ({ notifications: [], unreadCount: 3 }));
@@ -35,7 +36,9 @@ function setupRpc({ notifications, tribes, ...context }: RpcOverrides = {}) {
     originAllowed: true,
     revalidateChannels: () => undefined,
     subscriptions: {
+      makeTribeSubscriptionPriceCurrent: async () => ({ status: "forbidden" as const }),
       updateTribePaymentIntegrationAccountLabel: async () => ({ status: "forbidden" as const }),
+      ...subscriptions,
     },
     tribes: {
       createTribeInvitation: async () => ({ status: "forbidden" as const }),
@@ -404,6 +407,66 @@ describe("Mercado Pago account alias RPC", () => {
     });
     expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
       { name: "AccountLabelUpdateError", code: "account_label_confirmation_missing" },
+    ]));
+  });
+});
+
+describe("current subscription price RPC", () => {
+  const input = { priceId: "925cbccd-c162-47eb-a95e-10c2bc1db42b", tribeSlug: "matematica-pro" };
+  const savedPrice = {
+    activeSubscribersCount: 12,
+    amountCents: 500000,
+    createdAt: "2026-05-06T12:00:00Z",
+    currency: "ARS" as const,
+    frequency: "monthly" as const,
+    id: input.priceId,
+    isCurrent: true,
+    name: "Academia mensual",
+    productKey: "academy" as const,
+    status: "active" as const,
+    trial: null,
+  };
+
+  it("confirms the selected price and which product changed without replacing the full row", async () => {
+    const makeTribeSubscriptionPriceCurrent = vi.fn<
+      TrpcRequestContext["subscriptions"]["makeTribeSubscriptionPriceCurrent"]
+    >(async () => ({ price: savedPrice, status: "current" }));
+    const { client } = setupRpc({ subscriptions: { makeTribeSubscriptionPriceCurrent } });
+
+    await expect(client.subscriptions.selectCurrentPrice.mutate(input)).resolves.toEqual({
+      message: "Precio marcado como actual.",
+      price: { id: input.priceId, isCurrent: true, productKey: "academy" },
+    });
+    expect(makeTribeSubscriptionPriceCurrent).toHaveBeenCalledExactlyOnceWith(input);
+  });
+
+  it("keeps the denied selection's outcome in the diagnostic cause", async () => {
+    const { client, observeFailure } = setupRpc();
+
+    await expect(client.subscriptions.selectCurrentPrice.mutate(input)).rejects.toMatchObject({
+      data: { code: "FORBIDDEN", httpStatus: 403 },
+      message: "No tenés permisos para gestionar precios.",
+    });
+    expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
+      { name: "CurrentPriceSelectionError", code: "forbidden" },
+    ]));
+  });
+
+  it("rejects a success result that does not confirm the price is current", async () => {
+    const { client, observeFailure } = setupRpc({
+      subscriptions: {
+        makeTribeSubscriptionPriceCurrent: async () => ({
+          price: { ...savedPrice, isCurrent: false },
+          status: "current",
+        }),
+      },
+    });
+
+    await expect(client.subscriptions.selectCurrentPrice.mutate(input)).rejects.toMatchObject({
+      data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
+    });
+    expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
+      { name: "CurrentPriceSelectionError", code: "current_price_confirmation_missing" },
     ]));
   });
 });

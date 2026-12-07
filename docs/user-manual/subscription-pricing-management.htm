@@ -228,7 +228,7 @@ code{font-family:'DM Mono',monospace;background:#f0ede6;padding:1px 5px;border-r
   <div class="section-num">03B</div>
   <div class="section-title">Varias cuentas de Mercado Pago por tribu</div>
   <p>Una tribu puede tener más de una cuenta de Mercado Pago conectada. Al crear un precio, el líder debe seleccionar qué cuenta operará ese plan. Esa selección queda guardada en el precio y también en cada suscripción que se genere desde ese precio.</p>
-  <p>La tabla de precios muestra planes de todas las cuentas conectadas, pero mantiene una única oferta actual para la tribu. Si un plan fue creado con una cuenta, las acciones sobre ese plan — editar, verificar, cancelar o reconciliar suscriptores — se hacen con la misma cuenta asociada al plan.</p>
+  <p>La tabla de precios muestra planes de todas las cuentas conectadas, pero mantiene una oferta actual de membresía y otra de academia. Si un plan fue creado con una cuenta, las acciones sobre ese plan — editar, verificar, cancelar o reconciliar suscriptores — se hacen con la misma cuenta asociada al plan.</p>
   <div class="callout c-info">
     <p>Si Mercado Pago no entrega un email identificable para la cuenta, la app muestra el alias configurado de la cuenta para que el líder pueda distinguirla. Podés editar el alias desde Precios con <strong>Guardar alias</strong>. Si TuTribu no puede confirmar el guardado, conserva el texto que escribiste. Actualizá la pantalla para comprobar qué alias quedó guardado.</p>
   </div>
@@ -650,7 +650,8 @@ code{font-family:'DM Mono',monospace;background:#f0ede6;padding:1px 5px;border-r
   <div class="section-title">Precios de academia</div>
 <p>Al crear un precio podés elegir el producto <strong>Membresía</strong> (el comportamiento de siempre) o <strong>Academia</strong>. El precio de academia es mensual, en pesos y sin prueba gratuita, y se muestra con la etiqueta “Academia”.</p>
 <ul>
-  <li>Marcar un precio de academia como actual solo reemplaza al precio de academia actual; no cierra el ingreso gratuito de la tribu.</li>
+  <li>Marcar un precio de academia como actual solo reemplaza al precio de academia actual; el ingreso gratuito de la tribu sigue disponible.</li>
+  <li>Si no se puede confirmar un cambio de precio actual, Precios conserva la opción que mostraba. Actualizá la pantalla para comprobar qué opción quedó guardada.</li>
   <li>Las invitaciones siguen asociadas únicamente a precios de membresía.</li>
   <li>La venta de la academia se habilita desde <strong>Gestionar academia</strong> y solo cuando el despliegue la permite. Ver <a href="academy.htm">Academia de la tribu</a>.</li>
 </ul>

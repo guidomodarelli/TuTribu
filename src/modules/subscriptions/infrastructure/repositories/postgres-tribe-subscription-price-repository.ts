@@ -2777,7 +2777,7 @@ export class PostgresTribeSubscriptionPriceRepository
       }
 
       return mapPriceMutationResult(
-        currentRow,
+        { ...currentRow, product_key: targetProductKey },
         TRIBE_SUBSCRIPTION_PRICE_STATUS.current
       );
     });
