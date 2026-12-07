@@ -96,6 +96,10 @@ in the reusable component and apply it in equivalent callers.
 - Keep compact panels, forms, sidebars, and tool surfaces visually dense enough
   for repeated use.
 - Keep labels short and specific.
+- Make the page title, section headings, field labels, and supporting copy
+  recognizable at a glance. Use size, the permitted weights, color, and spacing
+  to distinguish levels. Check the hierarchy at the narrowest supported width
+  and keep supporting text legible.
 
 ## Interaction
 
