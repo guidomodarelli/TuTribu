@@ -19,10 +19,9 @@ env:
   NEXT_TELEMETRY_DISABLED: "1"
 
 # Runs the contract of `pnpm run ci` (lint, typecheck, typecheck:tests, test,
-# build) split across jobs; keep both in sync. The Vitest suite is most of the
-# run time, so it is sharded across runners while the static checks and the
-# build run on another one. The final `Quality gate` job is the single check to
-# require in branch protection.
+# build) split across jobs; keep both in sync. Bun shards tests across runners
+# while the static checks and build run separately. The final `Quality gate`
+# job is the single check to require in branch protection.
 jobs:
   static-checks-and-build:
     name: Static checks and build
