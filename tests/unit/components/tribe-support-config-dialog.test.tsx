@@ -88,6 +88,25 @@ describe("TribeSupportConfigDialog", () => {
     expect(handleOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("keeps the dialog and its draft when the server returns malformed settings", async () => {
+    const handleSaved = vi.fn();
+    const handleOpenChange = vi.fn();
+    fetchMock.mockResolvedValueOnce(Response.json({
+      message: "Botón de soporte actualizado.",
+      settings: { channel: "whatsapp", message: null, phoneNumber: 541112345678 },
+    }));
+    render(<TribeSupportConfigDialog initialSettings={null} onOpenChange={handleOpenChange} onSaved={handleSaved} open tribeSlug="tribu-lider" />);
+
+    const phone = screen.getByLabelText(/Número de WhatsApp/i);
+    await userEvent.type(phone, "+54 9 11 1234 5678");
+    await userEvent.click(screen.getByRole("button", { name: /Guardar/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos confirmar los cambios del botón de soporte.");
+    expect(phone).toHaveValue("+54 9 11 1234 5678");
+    expect(handleSaved).not.toHaveBeenCalled();
+    expect(handleOpenChange).not.toHaveBeenCalled();
+  });
+
   it("shows the error message near the phone input when the server rejects the save", async () => {
     fetchMock.mockResolvedValueOnce({
       json: vi.fn(async () => ({

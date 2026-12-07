@@ -203,6 +203,17 @@ describe("Tribe support routes", () => {
     expect(saveTribeSupport).not.toHaveBeenCalled();
   });
 
+  it("rejects a malformed optional message without clearing the saved message", async () => {
+    const response = await PUT(buildRequest({
+      channel: TRIBE_SUPPORT_CHANNEL.whatsapp,
+      phoneNumber: "+54 9 11 1234 5678",
+      message: false,
+    }), buildContext());
+
+    expect(response.status).toBe(400);
+    expect(saveTribeSupport).not.toHaveBeenCalled();
+  });
+
   it("saves valid PUT payloads and returns the new settings", async () => {
     const response = await PUT(
       buildRequest({

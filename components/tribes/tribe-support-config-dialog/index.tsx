@@ -3,7 +3,8 @@
 import { useId, useRef, useState } from "react";
 import { toast, Button, Dialog, DialogContent, Input, Select, type SelectOption, Textarea } from "@golfo/ui";
 
-import { TRIBE_SUPPORT_CHANNEL } from "@/src/modules/tribes/constants/tribe-support";
+import { tribeSupportMessageSchema, tribeSupportSaveSchema } from "@/src/modules/tribes/application/results/tribe-support-public-dto-schemas";
+import { TRIBE_SUPPORT_CHANNEL, TRIBE_SUPPORT_LIMIT } from "@/src/modules/tribes/constants/tribe-support";
 import type {
   TribeSupportChannel,
   TribeSupportSettings,
@@ -27,7 +28,7 @@ const SUPPORT_DIALOG_COPY = {
   phonePlaceholder: "+54 9 11 1234 5678",
   saveLabel: "Guardar",
   savingLabel: "Guardando…",
-  successMessage: "Botón de soporte actualizado.",
+  unconfirmedSave: "No pudimos confirmar los cambios del botón de soporte.",
   title: "Configurar botón de soporte",
   whatsappOption: "WhatsApp",
 } as const;
@@ -51,8 +52,6 @@ const SUPPORT_DIALOG_BUTTON = {
   secondaryVariant: "secondary",
 } as const;
 
-const SUPPORT_DIALOG_MESSAGE_MAX_LENGTH = 1000;
-
 const SUPPORT_CHANNEL_OPTIONS: SelectOption[] = [
   { label: SUPPORT_DIALOG_COPY.whatsappOption, value: TRIBE_SUPPORT_CHANNEL.whatsapp },
 ];
@@ -63,10 +62,9 @@ type SupportSettingsPayload = {
   phoneNumber: string;
 };
 
-type SupportFetchResponse = {
-  message?: string;
-  settings?: SupportSettingsPayload | null;
-};
+type SupportSaveResult =
+  | { ok: true; settings: TribeSupportSettings; message: string }
+  | { ok: false; message: string };
 
 type TribeSupportConfigDialogProps = {
   initialSettings: TribeSupportSettings | null;
@@ -92,7 +90,7 @@ function getInitialChannel(
 async function requestSupportSettingsSave(
   tribeSlug: string,
   settings: SupportSettingsPayload
-): Promise<{ ok: boolean; payload: SupportFetchResponse | null }> {
+): Promise<SupportSaveResult> {
   const response = await fetch(
     SUPPORT_DIALOG_REQUEST.apiPrefix +
       encodeURIComponent(tribeSlug) +
@@ -106,11 +104,16 @@ async function requestSupportSettingsSave(
       method: SUPPORT_DIALOG_REQUEST.putMethod,
     }
   );
-  const payload = (await response
-    .json()
-    .catch(() => null)) as SupportFetchResponse | null;
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const failure = tribeSupportMessageSchema.safeParse(body);
+    return { ok: false, message: failure.success ? failure.data.message : SUPPORT_DIALOG_COPY.fallbackError };
+  }
 
-  return { ok: response.ok, payload };
+  const saved = tribeSupportSaveSchema.safeParse(body);
+  return saved.success
+    ? { ok: true, ...saved.data }
+    : { ok: false, message: SUPPORT_DIALOG_COPY.unconfirmedSave };
 }
 
 /**
@@ -172,21 +175,19 @@ function useSupportSettingsForm({
     setErrorMessage(null);
 
     try {
-      const { ok, payload } = await requestSupportSettingsSave(tribeSlug, {
+      const result = await requestSupportSettingsSave(tribeSlug, {
         channel,
         message: trimmedMessage.length > 0 ? trimmedMessage : null,
         phoneNumber: trimmedPhoneNumber,
       });
 
-      if (!ok || !payload?.settings) {
-        setErrorMessage(
-          payload?.message ?? SUPPORT_DIALOG_COPY.fallbackError
-        );
+      if (!result.ok) {
+        setErrorMessage(result.message);
         return;
       }
 
-      onSaved(payload.settings);
-      toast.success(payload.message ?? SUPPORT_DIALOG_COPY.successMessage);
+      onSaved(result.settings);
+      toast.success(result.message);
       onOpenChange(false);
     } catch {
       setErrorMessage(SUPPORT_DIALOG_COPY.fallbackError);
@@ -306,7 +307,7 @@ function SupportSettingsFields({
         description={SUPPORT_DIALOG_COPY.messageHelp}
         id={messageInputId}
         label={SUPPORT_DIALOG_COPY.messageLabel}
-        maxLength={SUPPORT_DIALOG_MESSAGE_MAX_LENGTH}
+        maxLength={TRIBE_SUPPORT_LIMIT.messageMaxLength}
         onChange={(event) => onMessageChange(event.currentTarget.value)}
         placeholder={SUPPORT_DIALOG_COPY.messagePlaceholder}
         value={message}
