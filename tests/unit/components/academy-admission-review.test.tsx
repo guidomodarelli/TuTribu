@@ -176,7 +176,7 @@ describe("visible reviewer inbox refresh", () => {
     data.client.reviewList.mockImplementation(() => currentPage.promise);
     data.client.reviewDetail.mockResolvedValue({ status: "ready", value: { ...data.request, status: "approved", version: 2, eligibleActions: [] } });
     writeAdmissionReviewIntent(viewerId, slug, { requestId, input: { operationId, confirmed: true, expectedVersion: 1, decision: "approve", internalReason: "Motivo original" } });
-    const transport = vi.fn<typeof fetch>().mockImplementation(async (input) => Response.json(String(input).endsWith("unread-count") ? { unreadCount: 1 } : { notifications: [], unreadCount: 0 }));
+    const transport = vi.fn<typeof fetch>().mockImplementation(async (input) => Response.json(String(input).endsWith(".unreadCount") ? { result: { data: { unreadCount: 1 } } } : { notifications: [], unreadCount: 0 }));
     vi.stubGlobal("fetch", transport);
     await act(async () => { render(<>{data.node}<NotificationCenter initialInbox={{ notifications: [], unreadCount: 0 }} /></>, { wrapper: Providers }); });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Notificaciones" })));
