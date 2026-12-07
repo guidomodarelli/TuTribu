@@ -129,7 +129,32 @@ describe("Mercado Pago OAuth routes", () => {
     expect(connectTribePaymentIntegration).not.toHaveBeenCalled();
   });
 
-  it("redirects OAuth token exchange failures to a safe setup status", async () => {
+  it.each([
+    ["access_denied", "oauth_authorization_declined"],
+    ["server_error", "oauth_authorization_failed"],
+    [null, "oauth_authorization_failed"],
+  ])("returns to the tribe price settings when the OAuth callback has no code (%s)", async (providerError, expectedStatus) => {
+    const startRedirect = await START_GET(
+      new Request("https://tutribu.example.com/api/tribes/matematica-pro/mercado-pago/oauth/start"),
+      buildStartContext()
+    ).catch(resolveRedirectUrl);
+    const state = new URL(String(startRedirect)).searchParams.get("state");
+    const query = new URLSearchParams({ state: state ?? "" });
+    if (providerError) query.set("error", providerError);
+    query.set("error_description", "Detalle externo no apto para mostrar");
+
+    const callbackRedirect = await CALLBACK_GET(new Request(
+      "https://tutribu.example.com/api/mercado-pago/oauth/callback?" + query.toString()
+    )).catch(resolveRedirectUrl);
+
+    expect(callbackRedirect).toBe(
+      `/matematica-pro/precios?status=${expectedStatus}&statusOrigin=mercado_pago_oauth`
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(connectTribePaymentIntegration).not.toHaveBeenCalled();
+  });
+
+  it("redirects a rejected authorization code to a connection failure", async () => {
     const startRedirect = await START_GET(
       {
         headers: new Headers(),
@@ -158,7 +183,7 @@ describe("Mercado Pago OAuth routes", () => {
     ).catch(resolveRedirectUrl);
 
     expect(callbackRedirect).toBe(
-      "/matematica-pro/precios?status=setup_required&statusOrigin=mercado_pago_oauth"
+      "/matematica-pro/precios?status=oauth_authorization_failed&statusOrigin=mercado_pago_oauth"
     );
     expect(connectTribePaymentIntegration).not.toHaveBeenCalled();
     expect(consoleErrorSpy).toHaveBeenCalledTimes(1);

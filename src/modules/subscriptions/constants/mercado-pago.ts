@@ -18,3 +18,10 @@ export const MERCADO_PAGO_URL = {
   preapproval: "https://api.mercadopago.com/preapproval",
   preapprovalPlan: "https://api.mercadopago.com/preapproval_plan",
 } as const;
+
+
+/** Public return states understood by the Mercado Pago callback and the price settings. */
+export const MERCADO_PAGO_OAUTH_RETURN_STATUS = {
+  authorizationDeclined: "oauth_authorization_declined",
+  authorizationFailed: "oauth_authorization_failed",
+} as const;
