@@ -82,7 +82,7 @@ describe("TribeSettingsManagement", () => {
     const user = userEvent.setup();
 
     (global.fetch as Mock).mockResolvedValueOnce({
-      json: async () => ({ message: "Ajustes actualizados." }),
+      json: async () => ({ message: "Ajustes actualizados.", identity: { coverUrl: null, logoUrl: "https://images.example.com/new-logo.png" } }),
       ok: true,
     });
 
@@ -109,6 +109,23 @@ describe("TribeSettingsManagement", () => {
       );
     });
     expect(toast.success).toHaveBeenCalledWith("Ajustes actualizados.");
+  });
+
+  it("keeps the draft when the response does not confirm which images were saved", async () => {
+    const user = userEvent.setup();
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({ message: "Ajustes actualizados." }));
+
+    render(<TribeSettingsManagement identity={identity} tribeSlug="test" />);
+    const logo = screen.getByLabelText("Logo");
+    await user.clear(logo);
+    await user.type(logo, "https://images.example.com/draft.png");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+      "No pudimos confirmar que se hayan guardado los ajustes. Actualizá la pantalla para comprobarlo."
+    ));
+    expect(logo).toHaveValue("https://images.example.com/draft.png");
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("uploads a logo file and fills the URL with its delivery link", async () => {
