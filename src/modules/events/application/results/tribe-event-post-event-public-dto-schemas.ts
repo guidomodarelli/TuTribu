@@ -9,6 +9,7 @@ import {
   TRIBE_EVENT_OCCURRENCE_REACTION,
   TRIBE_EVENT_POST_EVENT_LIMIT,
 } from "@/src/modules/events/constants/tribe-event-post-event";
+import { TRIBE_EVENT_MUTATION_STATUS } from "@/src/modules/events/constants/tribe-events";
 import { VIDEO_PROVIDER } from "@/src/modules/shared/domain/value-objects/video-provider";
 
 /**
@@ -116,6 +117,15 @@ export const tribeEventConversationResponseSchema = z.object({
 export const tribeEventCommentResponseSchema = z.object({
   comment: tribeEventCommentSchema,
   message: z.string(),
+});
+
+/**
+ * Confirmation that the comment was deleted or that the deletion route found
+ * it was already absent from the tribe.
+ */
+export const tribeEventCommentDeletionResponseSchema = z.object({
+  message: z.string(),
+  status: z.enum([TRIBE_EVENT_MUTATION_STATUS.commentDeleted, TRIBE_EVENT_MUTATION_STATUS.notFound]),
 });
 
 export type TribeEventConversationResponse = z.infer<typeof tribeEventConversationResponseSchema>;

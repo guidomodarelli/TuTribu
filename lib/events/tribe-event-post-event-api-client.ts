@@ -7,6 +7,7 @@ import {
 } from "@/src/modules/courses/application/results/lesson-event-source-public-dto-schemas";
 import type { LessonFromEventRequestBody } from "@/src/modules/courses/infrastructure/api/lesson-event-source-request-schemas";
 import {
+  tribeEventCommentDeletionResponseSchema,
   tribeEventCommentResponseSchema,
   tribeEventConversationResponseSchema,
   tribeEventPostEventResponseSchema,
@@ -16,6 +17,7 @@ import {
   type TribeEventConversationResponse,
   type TribeEventPostEventView,
 } from "@/src/modules/events/application/results/tribe-event-post-event-public-dto-schemas";
+import { TRIBE_EVENT_MUTATION_STATUS } from "@/src/modules/events/constants/tribe-events";
 import type { TribeEventOccurrenceReaction } from "@/src/modules/events/domain/entities/tribe-event-post-event";
 import type {
   TribeEventCommentRequestBody,
@@ -177,8 +179,8 @@ export async function createTribeEventCommentRequest(
 }
 
 /**
- * Deletes a comment. A 404 means it is already gone, which callers treat as
- * success (`isAlreadyGone`).
+ * Deletes a comment and checks the route’s explicit confirmation before the
+ * conversation removes it. An already absent comment also counts as deleted.
  */
 export async function deleteTribeEventCommentRequest(input: {
   commentId: string;
@@ -192,13 +194,23 @@ export async function deleteTribeEventCommentRequest(input: {
     { method: TRIBE_EVENT_HTTP_REQUEST.methodDelete }
   );
 
-  if (response.ok || response.status === HTTP_NOT_FOUND_STATUS) {
-    return { isAlreadyGone: !response.ok, isSuccess: true, message: null };
+  if (response.status === HTTP_NOT_FOUND_STATUS) {
+    const confirmation = tribeEventCommentDeletionResponseSchema.safeParse(
+      await response.json().catch(() => undefined)
+    );
+    const isAlreadyGone = confirmation.success &&
+      confirmation.data.status === TRIBE_EVENT_MUTATION_STATUS.notFound;
+
+    return { isAlreadyGone, isSuccess: isAlreadyGone, message: null };
   }
 
-  const read = await readTribeEventResponse(response, tribeEventCommentResponseSchema);
+  const read = await readTribeEventResponse(response, tribeEventCommentDeletionResponseSchema);
 
-  return { isAlreadyGone: false, isSuccess: false, message: read.isUsable ? null : read.message };
+  return {
+    isAlreadyGone: false,
+    isSuccess: read.isUsable && read.dto.status === TRIBE_EVENT_MUTATION_STATUS.commentDeleted,
+    message: read.isUsable ? null : read.message,
+  };
 }
 
 export async function fetchLessonConversionTargetsRequest(
