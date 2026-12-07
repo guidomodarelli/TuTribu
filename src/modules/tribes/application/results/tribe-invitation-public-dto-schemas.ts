@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { TRIBE_INVITATION_SUBSCRIPTION_ASSOCIATION_TYPE } from "@/src/modules/tribes/constants/tribe-invitations";
+
 import type { TribeInvitationListItemResult } from "./tribe-invitation-result";
 
 const publicUrlSchema = z.url({ protocol: /^https?$/ });
@@ -27,9 +29,9 @@ const invitationSchema = z.object({
   invitationUrl: publicUrlSchema.nullable(),
   referrerHandle: z.string().nullable(),
   subscriptionAssociation: z.discriminatedUnion("type", [
-    z.object({ type: z.literal("current") }),
-    z.object({ type: z.literal("free") }),
-    z.object({ type: z.literal("specific"), plan: invitationPlanSchema.nullable(), priceId: z.uuid() }),
+    z.object({ type: z.literal(TRIBE_INVITATION_SUBSCRIPTION_ASSOCIATION_TYPE.current) }),
+    z.object({ type: z.literal(TRIBE_INVITATION_SUBSCRIPTION_ASSOCIATION_TYPE.free) }),
+    z.object({ type: z.literal(TRIBE_INVITATION_SUBSCRIPTION_ASSOCIATION_TYPE.specific), plan: invitationPlanSchema.nullable(), priceId: z.uuid() }),
   ]),
 }) satisfies z.ZodType<TribeInvitationListItemResult>;
 

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { appRouter, type AppRouter, type TrpcRequestContext } from "@/app/api/trpc/router";
 import { ROUTES } from "@/src/constants/routes";
+import { summarizeErrorCauses } from "@/src/modules/shared/infrastructure/observability/error-cause-summary";
 
 const RPC_URL = "https://tutribu.example.test" + ROUTES.api.trpc;
 
@@ -30,6 +31,7 @@ function setupRpc({ notifications, ...context }: RpcOverrides = {}) {
     notifications: { getNotificationInbox, getUnreadNotificationCount, markAllNotificationsRead, markNotificationRead, ...notifications },
     ...context,
   };
+  const observeFailure = vi.fn();
   const client = createTRPCClient({
     router: routerType<AppRouter>(),
     links: [
@@ -41,12 +43,13 @@ function setupRpc({ notifications, ...context }: RpcOverrides = {}) {
             req: new Request(input, init),
             router: appRouter,
             createContext: () => routerContext,
+            onError: ({ error }) => observeFailure(summarizeErrorCauses(error)),
           }),
       }),
     ],
   });
 
-  return { client, getUnreadNotificationCount, markAllNotificationsRead, markNotificationRead };
+  return { client, getUnreadNotificationCount, markAllNotificationsRead, markNotificationRead, observeFailure };
 }
 
 describe("notification RPC", () => {
@@ -158,6 +161,24 @@ describe("invitation creation RPC", () => {
       tribeSlug,
       subscriptionAssociation: { type: "free" },
     });
+  });
+
+  it("preserves missing invitation storage as a diagnostic cause without exposing it to the browser", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://tutribu.example.test");
+    const { client, observeFailure } = setupRpc({
+      tribes: { createTribeInvitation: async () => ({ status: "setup_required" }) },
+    });
+
+    await expect(client.invitations.create.mutate({
+      tribeSlug,
+      subscriptionAssociation: { type: "free" },
+    })).rejects.toMatchObject({
+      data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
+      message: "No pudimos completar la solicitud. Intentá de nuevo.",
+    });
+    expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
+      { name: "InvitationCreationError", code: "setup_required" },
+    ]));
   });
 
   it("answers conflict when the selected plan was removed before submission", async () => {

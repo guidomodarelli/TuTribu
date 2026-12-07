@@ -5,6 +5,7 @@ import { notificationInboxSchema, notificationMarkReadResponseSchema, notificati
 import { NOTIFICATION_MUTATION_STATUS } from "@/src/modules/notifications/constants/notifications";
 import { notificationRouteParamsSchema } from "@/src/modules/notifications/infrastructure/api/notification-request-schemas";
 import { NOTIFICATION_ROUTE_RESPONSE } from "@/src/modules/notifications/infrastructure/api/notification-route-http";
+import type { TribeInvitationCreationResult } from "@/src/modules/tribes/application/results/tribe-invitation-result";
 import { TRIBE_INVITATION_CREATION_COPY, TRIBE_INVITATION_STATUS } from "@/src/modules/tribes/constants/tribe-invitations";
 import { createTribeInvitationInputSchema } from "@/src/modules/tribes/infrastructure/api/schemas/tribe-invitation-request-schema";
 import { tribeInvitationCreationResponseSchema } from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
@@ -38,8 +39,22 @@ const INVITATION_RPC_MESSAGE: Partial<Record<TRPCError["code"], string>> = {
   UNAUTHORIZED: TRIBE_INVITATION_CREATION_COPY.unauthorized,
 };
 
+type InvitationCreationFailureCode = Exclude<
+  TribeInvitationCreationResult,
+  { status: typeof TRIBE_INVITATION_STATUS.created }
+>["status"];
+
+/** Retains the unsuccessful invitation outcome for server-side diagnostics. */
+class InvitationCreationError extends Error {
+  override name = "InvitationCreationError";
+
+  constructor(readonly code: InvitationCreationFailureCode) {
+    super("Tribe invitation creation was rejected");
+  }
+}
+
 const INVITATION_ERROR_CODE: Partial<Record<
-  (typeof TRIBE_INVITATION_STATUS)[keyof typeof TRIBE_INVITATION_STATUS],
+  InvitationCreationFailureCode,
   TRPCError["code"]
 >> = {
   [TRIBE_INVITATION_STATUS.forbidden]: "FORBIDDEN",
@@ -90,7 +105,10 @@ export const appRouter = trpc.router({
         });
 
         if (result.status !== TRIBE_INVITATION_STATUS.created) {
-          throw new TRPCError({ code: INVITATION_ERROR_CODE[result.status] ?? "INTERNAL_SERVER_ERROR" });
+          throw new TRPCError({
+            code: INVITATION_ERROR_CODE[result.status] ?? "INTERNAL_SERVER_ERROR",
+            cause: new InvitationCreationError(result.status),
+          });
         }
 
         return {
