@@ -54,6 +54,14 @@ import {
   subscriptionPriceDeletionResponseSchema,
   subscriptionPriceSaveResponseSchema,
 } from "@/src/modules/subscriptions/application/results/subscription-price-mutation-public-dto-schemas";
+import {
+  providerPlansVerificationResponseSchema,
+  providerPlanVerificationResponseSchema,
+  providerSubscribersVerificationResponseSchema,
+  subscriberDiagnosticsReconciliationResponseSchema,
+  type ProviderPlansVerificationResponse,
+  type ProviderPlanVerificationResponse,
+} from "@/src/modules/subscriptions/application/results/provider-verification-public-dto-schemas";
 import { MERCADO_PAGO_CONNECTION_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import type { TribeInvitationListItemResult } from "@/src/modules/tribes/application/results/tribe-invitation-result";
 import { BUENOS_AIRES_TIME_ZONE } from "@/src/constants/date-time";
@@ -305,28 +313,6 @@ type PriceResponse = {
   message?: string;
   price?: TribeSubscriptionPriceResult;
   status?: string;
-};
-
-type ProviderPlansVerificationResponse = {
-  canceledPriceIds: string[];
-  freeJoinIsCurrent?: boolean;
-  message?: string;
-  prices: TribeSubscriptionPriceResult[];
-  verifiedCount: number;
-};
-
-type ProviderPlanVerificationResponse = {
-  freeJoinIsCurrent?: boolean;
-  message?: string;
-  price?: TribeSubscriptionPriceResult;
-  providerActiveSubscribersCount?: number;
-  verifiedCount?: number;
-};
-
-type SubscriberDiagnosticsReconciliationResponse = {
-  diagnostics?: TribeSubscriberDiagnosticsResult;
-  message?: string;
-  verifiedCount?: number;
 };
 
 type PriceFieldErrors = {
@@ -707,37 +693,15 @@ async function submitPriceRequest(
   return responseBody;
 }
 
-/**
- * Sends a provider plan verification request and reads a safe JSON response.
- *
- * @param url - Request URL.
- * @param signal - Optional abort signal for automatic verification.
- * @returns Parsed provider plan verification response.
- */
-async function submitProviderPlanVerificationRequest<
-  VerificationResponse extends ProviderPlanVerificationResponse | ProviderPlansVerificationResponse,
->(url: string, signal?: AbortSignal): Promise<VerificationResponse> {
-  return submitPriceRequest(
-    url,
-    PRICE_MANAGEMENT_REQUEST.postMethod,
-    undefined,
-    signal
-  ) as Promise<VerificationResponse>;
-}
-
-/**
- * Sends a subscriber diagnostics reconciliation request.
- *
- * @param tribeSlug - Current tribe slug.
- * @returns Parsed diagnostics reconciliation response.
- */
-async function submitSubscriberDiagnosticsReconciliationRequest(
-  tribeSlug: string
-): Promise<SubscriberDiagnosticsReconciliationResponse> {
-  return submitPriceRequest(
-    buildSubscriberDiagnosticsReconciliationEndpoint(tribeSlug),
-    PRICE_MANAGEMENT_REQUEST.postMethod
-  );
+/** Validates provider verification before applying prices, subscriber counts or diagnostics. */
+async function submitVerificationRequest<VerificationResponse>(
+  url: string,
+  schema: z.ZodType<VerificationResponse>,
+  unconfirmedMessage: string,
+  signal?: AbortSignal
+): Promise<VerificationResponse> {
+  const response = await submitPriceRequest(url, PRICE_MANAGEMENT_REQUEST.postMethod, undefined, signal);
+  return confirmPriceMutation(schema, response, unconfirmedMessage);
 }
 
 /**
@@ -774,17 +738,6 @@ function compareNewestPriceFirst(
  */
 function focusElementOnMount(element: HTMLElement | null): void {
   element?.focus();
-}
-
-/**
- * Reads the message of a thrown error, or a fallback for unknown values.
- *
- * @param error - Unknown thrown value.
- * @param fallbackMessage - Message used when the value is not an Error.
- * @returns User-facing error message.
- */
-function readErrorMessage(error: unknown, fallbackMessage: string): string {
-  return error instanceof Error ? error.message : fallbackMessage;
 }
 
 const UNCONFIRMED_PRICE_SAVE = "No pudimos confirmar el guardado del precio. Actualizá Precios para comprobarlo.";
@@ -1239,10 +1192,6 @@ function applyProviderPlanVerification(
 
   const verifiedPrice = response.price;
 
-  if (!verifiedPrice) {
-    return;
-  }
-
   setters.setPriceItems((currentPrices) =>
     currentPrices.map((price) =>
       price.id === verifiedPrice.id
@@ -1317,56 +1266,39 @@ function useProviderPlanVerification({
     }
 
     const controller = new AbortController();
-    let isActive = true;
+    const { signal } = controller;
 
-    /**
-     * Verifies provider plans once the price management view loads.
-     *
-     * @returns Promise resolved after verification completes.
-     */
-    async function verifyProviderPlansOnLoad() {
-      setIsVerifyingProviderPlans(true);
-      setProviderVerificationMessage(
-        PRICE_MANAGEMENT_COPY.verifyingProviderPlans
-      );
+    setIsVerifyingProviderPlans(true);
+    setProviderVerificationMessage(PRICE_MANAGEMENT_COPY.verifyingProviderPlans);
 
-      try {
-        const response =
-          await submitProviderPlanVerificationRequest<ProviderPlansVerificationResponse>(
-            buildProviderPlansVerificationEndpoint(tribeSlug),
-            controller.signal
-          );
-
-        if (!isActive) {
-          return;
-        }
-
+    void submitVerificationRequest(
+      buildProviderPlansVerificationEndpoint(tribeSlug),
+      providerPlansVerificationResponseSchema,
+      PRICE_MANAGEMENT_COPY.fallbackVerifyProviderPlanError,
+      signal
+    ).then((response) => {
+      if (!signal.aborted) {
         applyProviderPlanVerificationResponse(response);
-        setProviderVerificationMessage(response.message ?? null);
-      } catch (error) {
-        if (!isActive || isAbortError(error)) {
-          return;
-        }
-
-        const fallbackMessage = readErrorMessage(
-          error,
-          PRICE_MANAGEMENT_COPY.fallbackVerifyProviderPlanError
-        );
-        setProviderVerificationMessage(fallbackMessage);
-        toast.error(fallbackMessage);
-      } finally {
-        if (isActive) {
-          setIsVerifyingProviderPlans(false);
-        }
+        setProviderVerificationMessage(response.message);
       }
-    }
+    }).catch((error: unknown) => {
+      if (signal.aborted || isAbortError(error)) {
+        return;
+      }
 
-    void verifyProviderPlansOnLoad();
+      const fallbackMessage = readPriceMutationErrorMessage(
+        error,
+        PRICE_MANAGEMENT_COPY.fallbackVerifyProviderPlanError
+      );
+      setProviderVerificationMessage(fallbackMessage);
+      toast.error(fallbackMessage);
+    }).finally(() => {
+      if (!signal.aborted) {
+        setIsVerifyingProviderPlans(false);
+      }
+    });
 
-    return () => {
-      isActive = false;
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [
     applyProviderPlanVerificationResponse,
     canManagePrices,
@@ -1862,6 +1794,7 @@ function createPriceVerificationHandlers(options: PriceRowActionOptions) {
       endpoint: string;
       fallbackError: string;
       pendingActionPrefix: string;
+      schema: z.ZodType<ProviderPlanVerificationResponse>;
     }
   ) => {
     if (isSelectedAccountMismatch(price)) {
@@ -1873,15 +1806,16 @@ function createPriceVerificationHandlers(options: PriceRowActionOptions) {
     setPendingAction(request.pendingActionPrefix + price.id);
 
     try {
-      const response =
-        await submitProviderPlanVerificationRequest<ProviderPlanVerificationResponse>(
-          request.endpoint
-        );
+      const response = await submitVerificationRequest(
+        request.endpoint,
+        request.schema.refine(({ price: confirmedPrice }) => confirmedPrice.id === price.id),
+        request.fallbackError
+      );
 
       options.applyProviderPlanVerificationResponse(response);
-      toast.success(response.message ?? request.pendingActionPrefix);
+      toast.success(response.message);
     } catch (error) {
-      toast.error(readErrorMessage(error, request.fallbackError));
+      toast.error(readPriceMutationErrorMessage(error, request.fallbackError));
     } finally {
       setPendingAction(null);
     }
@@ -1894,6 +1828,7 @@ function createPriceVerificationHandlers(options: PriceRowActionOptions) {
         endpoint: buildProviderPlanVerificationEndpoint(tribeSlug, price.id),
         fallbackError: PRICE_MANAGEMENT_COPY.fallbackVerifyProviderPlanError,
         pendingActionPrefix: PRICE_MANAGEMENT_COPY.verifyProviderPlanButton,
+        schema: providerPlanVerificationResponseSchema,
       }),
     /** Verifies real provider subscribers and updates the displayed count. */
     handleVerifyProviderSubscribers: (price: TribeSubscriptionPriceResult) =>
@@ -1901,6 +1836,7 @@ function createPriceVerificationHandlers(options: PriceRowActionOptions) {
         endpoint: buildProviderSubscribersVerificationEndpoint(tribeSlug, price.id),
         fallbackError: PRICE_MANAGEMENT_COPY.fallbackVerifyProviderSubscribersError,
         pendingActionPrefix: PRICE_MANAGEMENT_COPY.verifyProviderSubscribersButton,
+        schema: providerSubscribersVerificationResponseSchema,
       }),
   };
 }
@@ -2062,21 +1998,17 @@ function createReconcileSubscriberDiagnosticsHandler({
     );
 
     try {
-      const response = await submitSubscriberDiagnosticsReconciliationRequest(
-        tribeSlug
+      const response = await submitVerificationRequest(
+        buildSubscriberDiagnosticsReconciliationEndpoint(tribeSlug),
+        subscriberDiagnosticsReconciliationResponseSchema,
+        PRICE_MANAGEMENT_COPY.fallbackSubscriberDiagnosticsError
       );
 
-      if (response.diagnostics) {
-        diagnostics.setSubscriberDiagnosticsResult(response.diagnostics);
-      }
-
-      diagnostics.setSubscriberDiagnosticsMessage(response.message ?? null);
-      toast.success(
-        response.message ??
-          PRICE_MANAGEMENT_COPY.subscriberDiagnosticsUpdateButton
-      );
+      diagnostics.setSubscriberDiagnosticsResult(response.diagnostics);
+      diagnostics.setSubscriberDiagnosticsMessage(response.message);
+      toast.success(response.message);
     } catch (error) {
-      const message = readErrorMessage(
+      const message = readPriceMutationErrorMessage(
         error,
         PRICE_MANAGEMENT_COPY.fallbackSubscriberDiagnosticsError
       );

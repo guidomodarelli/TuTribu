@@ -258,6 +258,26 @@ describe("TribeSubscriptionPriceManagement", () => {
     expect(screen.queryByText("1 miembros asociados")).not.toBeInTheDocument();
   });
 
+  it("does not report provider verification as complete if the price list is missing", async () => {
+    global.fetch = vi.fn(async () => Response.json({ message: PROVIDER_PLANS_VERIFIED_MESSAGE }));
+
+    render(
+      <TribeSubscriptionPriceManagement
+        freeJoinIsCurrent={false}
+        openFreeJoinEnabled={false}
+        canManagePrices
+        isMercadoPagoConnected
+        prices={[activePrice]}
+        statusMessage={null}
+        tribeSlug="matematica-pro"
+      />
+    );
+
+    expect(await screen.findByText("No pudimos verificar los planes. Intentá de nuevo.")).toBeInTheDocument();
+    expect(screen.queryByText(PROVIDER_PLANS_VERIFIED_MESSAGE)).not.toBeInTheDocument();
+    expect(screen.getByText("Plan mensual")).toBeInTheDocument();
+  });
+
   it("should render subscriber diagnostics only for leaders", async () => {
     render(
       <TribeSubscriptionPriceManagement
@@ -344,7 +364,7 @@ describe("TribeSubscriptionPriceManagement", () => {
     });
   });
 
-  it("should keep diagnostics visible and show a safe error when reconciliation fails", async () => {
+  it.each([false, true])("keeps diagnostics visible without a confirmed reconciliation (HTTP success %s)", async (httpSuccess) => {
     const user = userEvent.setup();
     global.fetch = vi
       .fn()
@@ -361,7 +381,7 @@ describe("TribeSubscriptionPriceManagement", () => {
         json: async () => ({
           message: "No pudimos actualizar el diagnóstico. Intentá de nuevo.",
         }),
-        ok: false,
+        ok: httpSuccess,
       }) as Mock;
 
     render(
@@ -392,6 +412,8 @@ describe("TribeSubscriptionPriceManagement", () => {
     expect(
       screen.getByRole("heading", { name: "Detalle de suscriptores" })
     ).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith("No pudimos actualizar el diagnóstico. Intentá de nuevo.");
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("should update one provider plan from the inline edit action", async () => {
