@@ -26,7 +26,7 @@ async function flushScheduledToasts(): Promise<void> {
  * Does nothing when the test mounted no toaster or left no toast.
  */
 async function settleToasts(): Promise<void> {
-  if (!document.querySelector(SONNER_TOASTER_SELECTOR)) return;
+  if (typeof document === "undefined" || !document.querySelector(SONNER_TOASTER_SELECTOR)) return;
   await flushScheduledToasts();
   if (!document.querySelector(SONNER_TOAST_SELECTOR)) return;
   const { toast } = await import("@golfo/ui");
