@@ -343,7 +343,7 @@ function buildReferralMetadataFormState(
 ): ReferralMetadataFormState {
   return {
     campaignName: invitation.campaignName ?? "",
-    channel: invitation.channel ?? INVITATION_CHANNEL.direct,
+    channel: invitation.channel ?? "",
     referrerHandle: invitation.referrerHandle ?? "",
   };
 }

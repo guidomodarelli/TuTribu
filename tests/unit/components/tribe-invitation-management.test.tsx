@@ -439,7 +439,7 @@ describe("TribeInvitationManagement", () => {
     expect(within(invitationList).getByText("@partner")).toBeInTheDocument();
   });
 
-  it("edits the referral channel from the row menu", async () => {
+  it("preserves an unspecified channel when editing only the campaign", async () => {
     const user = userEvent.setup();
 
     (global.fetch as Mock).mockResolvedValueOnce({
@@ -447,7 +447,7 @@ describe("TribeInvitationManagement", () => {
         invitation: {
           ...baseInvitation,
           campaignName: "Lanzamiento mayo",
-          channel: "direct",
+          channel: null,
         },
         message: "Canal actualizado.",
       }),
@@ -472,6 +472,7 @@ describe("TribeInvitationManagement", () => {
       await screen.findByRole("heading", { name: "Editar canal de referido" })
     ).toBeInTheDocument();
 
+    expect(screen.getByRole("combobox", { name: "Canal" })).toHaveTextContent("Sin especificar");
     await user.type(screen.getByLabelText("Campaña"), "Lanzamiento mayo");
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
@@ -481,7 +482,7 @@ describe("TribeInvitationManagement", () => {
         expect.objectContaining({
           body: JSON.stringify({
             campaignName: "Lanzamiento mayo",
-            channel: "direct",
+            channel: null,
             referrerHandle: null,
           }),
           method: "PATCH",
