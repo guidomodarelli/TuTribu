@@ -76,7 +76,7 @@ describe.skipIf(process.env.RUN_ADMISSION_SQL_TESTS !== "1" || process.env.RUN_A
               if (request.isNavigationRequest() && request.resourceType() === "document") documents.push("document");
               if (request.method() === "GET") {
                 if (path === "/api/notifications") reads.push("inbox");
-                else if (path === "/api/notifications/unread-count") {
+                else if (path === "/api/trpc/notifications.unreadCount") {
                   reads.push("count");
                   const observation = { sequence: ++networkSequence, startedAtMs: performance.now(), responseSucceeded: false };
                   countReads.push(observation); countRequests.set(request, observation);
@@ -147,7 +147,7 @@ describe.skipIf(process.env.RUN_ADMISSION_SQL_TESTS !== "1" || process.env.RUN_A
                 const path = new URL(request.url()).pathname;
                 if (request.method() !== "GET") return;
                 if (path.includes("/admissions/requests")) focusReads.push("review");
-                else if (path === "/api/notifications" || path === "/api/notifications/unread-count") focusReads.push("notifications");
+                else if (path === "/api/notifications" || path === "/api/trpc/notifications.unreadCount") focusReads.push("notifications");
               });
               await expectBrowser(scope.frame.getByRole("button", { name: ADMISSION_REVIEW_UI_COPY.read, exact: true })).toBeEnabled();
               await scope.focusApplication();
