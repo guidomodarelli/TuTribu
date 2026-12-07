@@ -6,17 +6,22 @@ import { AnimatePresence } from "motion/react";
 import { toast, Button, Input, Switch, AnimatedCollapse, AnimatedListItem, formatFileSize, cn, RichLinkEditor, useRichLinkEditor } from "@golfo/ui";
 
 import { Link } from "@/components/navigation/link";
-import { readCourseEntityEntry, sendCourseJson } from "@/lib/courses/course-api";
+import { didConfirmCourseContentRemoval, sendCourseJson } from "@/lib/courses/course-api";
 import {
   ATTACHMENT_FILE,
   ATTACHMENT_FILE_INPUT_ACCEPT,
   isAllowedAttachmentMimeType,
 } from "@/src/constants/attachment-files";
 import { ROUTES } from "@/src/constants/routes";
+import { COURSE_CONTENT_CONFIRMATION_COPY } from "@/src/modules/courses/constants/course-content-confirmation-copy";
 import {
   COURSE_LESSON_DESCRIPTION,
   LESSON_FILES,
 } from "@/src/modules/courses/constants/courses";
+import {
+  savedCourseLessonResponseSchema,
+  savedCourseModuleResponseSchema,
+} from "@/src/modules/courses/application/results/course-content-mutation-public-dto-schemas";
 import type {
   CourseModuleResult,
   CourseModuleWithLessonsResult,
@@ -357,54 +362,9 @@ function isOptimisticId(id: string): boolean {
   return id.startsWith(OPTIMISTIC_ID_PREFIX);
 }
 
-function readModuleFromResponse(
-  payload: unknown
-): CourseModuleResult | null {
-  const entry = readCourseEntityEntry(payload, "courseModule");
-  if (!entry || typeof entry.courseId !== "string") {
-    return null;
-  }
-  return {
-    courseId: entry.courseId,
-    id: entry.id,
-    isActive: entry.isActive,
-    sortOrder: entry.sortOrder,
-    title: entry.title,
-    unlockAfterDays:
-      typeof entry.unlockAfterDays === "number" ? entry.unlockAfterDays : null,
-  };
-}
-
-function readLessonFilesFromResponse(
-  value: unknown
-): LessonFileResult[] | undefined {
-  if (!Array.isArray(value)) {
-    return undefined;
-  }
-  const files: LessonFileResult[] = [];
-  for (const candidate of value) {
-    if (!candidate || typeof candidate !== "object") {
-      return undefined;
-    }
-    const entry = candidate as Record<string, unknown>;
-    if (
-      typeof entry.fileName !== "string" ||
-      typeof entry.fileSizeBytes !== "number" ||
-      typeof entry.id !== "string" ||
-      typeof entry.mimeType !== "string" ||
-      typeof entry.sortOrder !== "number"
-    ) {
-      return undefined;
-    }
-    files.push({
-      fileName: entry.fileName,
-      fileSizeBytes: entry.fileSizeBytes,
-      id: entry.id,
-      mimeType: entry.mimeType,
-      sortOrder: entry.sortOrder,
-    });
-  }
-  return files;
+function readModuleFromResponse(payload: unknown): CourseModuleResult | null {
+  const parsed = savedCourseModuleResponseSchema.safeParse(payload);
+  return parsed.success ? parsed.data.courseModule : null;
 }
 
 function readUploadReservationFromResponse(
@@ -438,29 +398,8 @@ function readUploadReservationFromResponse(
 }
 
 function readLessonFromResponse(payload: unknown): LessonResult | null {
-  const entry = readCourseEntityEntry(payload, "lesson");
-  if (
-    !entry ||
-    typeof entry.courseModuleId !== "string" ||
-    typeof entry.externalVideoId !== "string" ||
-    typeof entry.videoProvider !== "string"
-  ) {
-    return null;
-  }
-  return {
-    courseModuleId: entry.courseModuleId,
-    description:
-      typeof entry.description === "string" ? entry.description : null,
-    externalVideoId: entry.externalVideoId,
-    ...(entry.files !== undefined
-      ? { files: readLessonFilesFromResponse(entry.files) }
-      : {}),
-    id: entry.id,
-    isActive: entry.isActive,
-    sortOrder: entry.sortOrder,
-    title: entry.title,
-    videoProvider: entry.videoProvider as VideoProvider,
-  };
+  const parsed = savedCourseLessonResponseSchema.safeParse(payload);
+  return parsed.success ? parsed.data.lesson : null;
 }
 
 type SetModules = Dispatch<SetStateAction<CourseModuleWithLessonsResult[]>>;
@@ -731,11 +670,15 @@ function createSubmitModuleUpdate(context: CourseContentMutationContext) {
 
       const payload: unknown = await response.json().catch(() => null);
       const serverModule = readModuleFromResponse(payload);
-      if (serverModule) {
-        setModules((current) =>
-          patchModuleFields(current, moduleId, pickModuleFields(serverModule))
-        );
+      if (serverModule?.id !== moduleId || serverModule.courseId !== snapshot.module.courseId) {
+        restoreSnapshot();
+        toast.error(COURSE_CONTENT_CONFIRMATION_COPY.save);
+        return;
       }
+
+      setModules((current) =>
+        patchModuleFields(current, moduleId, pickModuleFields(serverModule))
+      );
       modulePending.clearPending(moduleId);
       context.closeModuleEditor(moduleId);
       toast.success(COURSES_MANAGEMENT_COPY.moduleUpdatedMessage);
@@ -783,6 +726,12 @@ function createDeleteModule(context: CourseContentMutationContext) {
         toast.error(await readErrorMessage(response));
         return;
       }
+      if (!await didConfirmCourseContentRemoval(response, moduleId)) {
+        restoreSnapshot();
+        toast.error(COURSE_CONTENT_CONFIRMATION_COPY.removal);
+        return;
+      }
+
       modulePending.clearPending(moduleId);
       toast.success(COURSES_MANAGEMENT_COPY.moduleDeletedMessage);
     } catch {
@@ -927,11 +876,15 @@ function createSubmitLessonUpdate(context: CourseContentMutationContext) {
 
       const payload: unknown = await response.json().catch(() => null);
       const serverLesson = readLessonFromResponse(payload);
-      if (serverLesson) {
-        setModules((current) =>
-          patchLessonFields(current, serverLesson.courseModuleId, serverLesson.id, serverLesson)
-        );
+      if (serverLesson?.id !== lesson.id || serverLesson.courseModuleId !== lesson.courseModuleId) {
+        restoreSnapshot();
+        toast.error(COURSE_CONTENT_CONFIRMATION_COPY.save);
+        return;
       }
+
+      setModules((current) =>
+        patchLessonFields(current, serverLesson.courseModuleId, serverLesson.id, serverLesson)
+      );
       lessonPending.clearPending(lesson.id);
       context.closeLessonEditor(lesson.id);
       toast.success(COURSES_MANAGEMENT_COPY.lessonUpdatedMessage);
@@ -981,6 +934,12 @@ function createDeleteLesson(context: CourseContentMutationContext) {
         toast.error(await readErrorMessage(response));
         return;
       }
+      if (!await didConfirmCourseContentRemoval(response, lessonId)) {
+        restoreSnapshot();
+        toast.error(COURSE_CONTENT_CONFIRMATION_COPY.removal);
+        return;
+      }
+
       lessonPending.clearPending(lessonId);
       toast.success(COURSES_MANAGEMENT_COPY.lessonDeletedMessage);
     } catch {

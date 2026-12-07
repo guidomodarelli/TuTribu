@@ -6,7 +6,9 @@ import { AnimatePresence } from "motion/react";
 import { toast, Button, Input, Switch, Textarea, AnimatedCollapse, AnimatedListItem, cn } from "@golfo/ui";
 
 import { Link } from "@/components/navigation/link";
-import { readCourseEntityEntry, sendCourseJson } from "@/lib/courses/course-api";
+import { savedCourseResponseSchema } from "@/src/modules/courses/application/results/course-content-mutation-public-dto-schemas";
+import { COURSE_CONTENT_CONFIRMATION_COPY } from "@/src/modules/courses/constants/course-content-confirmation-copy";
+import { didConfirmCourseContentRemoval, sendCourseJson } from "@/lib/courses/course-api";
 import { ROUTES } from "@/src/constants/routes";
 import {
   COURSE_ACCESS_REQUIREMENT,
@@ -15,7 +17,6 @@ import {
   COURSE_VIEWER_ACCESS_STATUS,
   type CourseAccessRequirement,
 } from "@/src/modules/courses/constants/courses";
-import { normalizeCourseAccessRequirement } from "@/src/modules/courses/domain/value-objects/course-access-requirement";
 import type {
   CourseResult,
   CourseWithModulesResult,
@@ -144,23 +145,8 @@ function isOptimisticId(id: string): boolean {
 }
 
 function readCourseFromResponse(payload: unknown): CourseResult | null {
-  const entry = readCourseEntityEntry(payload, "course");
-  if (!entry) {
-    return null;
-  }
-  return {
-    accessRequirement: normalizeCourseAccessRequirement(
-      typeof entry.accessRequirement === "string" ? entry.accessRequirement : null
-    ),
-    coverImageUrl:
-      typeof entry.coverImageUrl === "string" ? entry.coverImageUrl : null,
-    description:
-      typeof entry.description === "string" ? entry.description : null,
-    id: entry.id,
-    isActive: entry.isActive,
-    sortOrder: entry.sortOrder,
-    title: entry.title,
-  };
+  const parsed = savedCourseResponseSchema.safeParse(payload);
+  return parsed.success ? parsed.data.course : null;
 }
 
 type CourseFormState = {
@@ -428,11 +414,15 @@ function createSubmitCourseUpdate(context: CourseMutationContext) {
 
       const payload: unknown = await response.json().catch(() => null);
       const serverCourse = readCourseFromResponse(payload);
-      if (serverCourse) {
-        setCourses((current) =>
-          replaceCourse(current, courseId, (course) => ({ ...course, ...serverCourse }))
-        );
+      if (serverCourse?.id !== courseId) {
+        restoreSnapshot();
+        toast.error(COURSE_CONTENT_CONFIRMATION_COPY.save);
+        return;
       }
+
+      setCourses((current) =>
+        replaceCourse(current, courseId, (course) => ({ ...course, ...serverCourse }))
+      );
       clearCoursePending(courseId);
       context.closeCourseEditor(courseId);
       toast.success(CATALOG_MANAGEMENT_COPY.courseUpdatedMessage);
@@ -479,6 +469,12 @@ function createDeleteCourse(context: CourseMutationContext) {
         toast.error(await readErrorMessage(response));
         return;
       }
+      if (!await didConfirmCourseContentRemoval(response, courseId)) {
+        restoreSnapshot();
+        toast.error(COURSE_CONTENT_CONFIRMATION_COPY.removal);
+        return;
+      }
+
       clearCoursePending(courseId);
       toast.success(CATALOG_MANAGEMENT_COPY.courseDeletedMessage);
     } catch {
