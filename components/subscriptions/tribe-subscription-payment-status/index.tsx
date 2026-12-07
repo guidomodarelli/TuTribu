@@ -11,6 +11,13 @@ import { CreditCardIcon, LoaderCircleIcon } from "lucide-react";
 
 import { Button, PresenceSwap, cn } from "@golfo/ui";
 import { navigateToUrl } from "@/lib/browser-navigation";
+import { ROUTES } from "@/src/constants/routes";
+import {
+  subscriptionStartAlreadySubscribedSchema,
+  subscriptionStartCheckoutSchema,
+  subscriptionStartErrorSchema,
+} from "@/src/modules/subscriptions/application/results/subscription-start-public-dto-schemas";
+import { subscriptionStartParamsSchema } from "@/src/modules/subscriptions/infrastructure/api/subscription-start-route-schemas";
 import { TRIBE_MEMBER_SUBSCRIPTION_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import styles from "./styles.module.scss";
 
@@ -93,24 +100,6 @@ type TribeSubscriptionPaymentStatusProps = {
   tribeSlug: string;
 };
 
-type SubscriptionStartResponse = {
-  checkoutUrl?: string;
-  message?: string;
-  subscriptionUrl?: string;
-};
-
-/**
- * Resolves the safe message shown when the checkout could not start.
- *
- * @param body - Parsed start-subscription response body.
- * @returns Server-provided safe message or the Spanish fallback.
- */
-function resolveSubscriptionStartErrorMessage(
-  body: SubscriptionStartResponse
-): string {
-  return body.message ?? SUBSCRIPTION_PAYMENT_STATUS_COPY.errorFallback;
-}
-
 /**
  * Builds the same-origin endpoint that starts a subscription checkout.
  *
@@ -166,24 +155,30 @@ function useRetrySubscriptionPayment(tribeSlug: string) {
         },
         method: SUBSCRIPTION_PAYMENT_STATUS_REQUEST.postMethod,
       });
-      const body = (await response.json().catch(() => ({}))) as
-        SubscriptionStartResponse;
+      const body: unknown = await response.json().catch(() => null);
 
-      // On success the action stays disabled while the browser leaves for the
-      // checkout, so a second tap cannot start another one mid-redirect.
-      if (response.ok && body.subscriptionUrl) {
-        navigateToUrl(body.subscriptionUrl);
-
+      if (!response.ok) {
+        const failure = subscriptionStartErrorSchema.safeParse(body);
+        failPaymentStart(failure.success ? failure.data.message : SUBSCRIPTION_PAYMENT_STATUS_COPY.errorFallback);
         return;
       }
 
-      if (!response.ok || !body.checkoutUrl) {
-        failPaymentStart(resolveSubscriptionStartErrorMessage(body));
-
+      // Leave the action disabled while the browser hands off a confirmed destination.
+      const existing = subscriptionStartAlreadySubscribedSchema.safeParse(body);
+      const scope = subscriptionStartParamsSchema.safeParse({ slug: tribeSlug });
+      if (existing.success && scope.success &&
+        existing.data.subscriptionUrl === ROUTES.tribes.subscription(scope.data.slug)) {
+        navigateToUrl(existing.data.subscriptionUrl);
         return;
       }
 
-      navigateToUrl(body.checkoutUrl);
+      const checkout = subscriptionStartCheckoutSchema.safeParse(body);
+      if (checkout.success) {
+        navigateToUrl(checkout.data.checkoutUrl);
+        return;
+      }
+
+      failPaymentStart(SUBSCRIPTION_PAYMENT_STATUS_COPY.errorFallback);
     } catch (error) {
       console.error(
         SUBSCRIPTION_PAYMENT_STATUS_LOG.retryFailed,
