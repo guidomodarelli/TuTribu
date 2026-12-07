@@ -14,6 +14,8 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 ### Fixed
 
+- Si se pierde la respuesta al fijar o desfijar un mensaje en Fogón, TuTribu reintenta el estado elegido sin invertirlo.
+
 - En Fogón, una carga incompleta de reacciones o respuestas muestra un error. Si una respuesta recién publicada aparece durante la recarga, el hilo la muestra una sola vez.
 - Al iniciar o reintentar un pago de membresía, TuTribu verifica el enlace de destino y muestra un error si no puede abrir el pago.
 - En Cursos, el progreso vuelve al estado anterior si TuTribu no puede confirmar que se marcó o desmarcó la lección.

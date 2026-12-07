@@ -7288,6 +7288,38 @@ describe("TribeRound", () => {
     }
   });
 
+  it("retries the same pin state when the response was lost after saving", async () => {
+    vi.useFakeTimers(DEBOUNCE_FAKE_TIMERS);
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const dispatches: boolean[] = [];
+    (global.fetch as Mock).mockImplementation(async (_url: string, init: RequestInit) => {
+      const { pinned } = JSON.parse(String(init.body)) as { pinned: boolean };
+      dispatches.push(pinned);
+      if (dispatches.length === 1) {
+        throw new TypeError("Network request failed");
+      }
+
+      return new Response(JSON.stringify({
+        isPinned: pinned,
+        pinnedAt: "2026-04-26T13:00:00.000Z",
+      }));
+    });
+
+    render(<TribeRound authenticatedMember={authenticatedMember} tribeSlug="matematica-pro" round={round} />);
+    try {
+      await user.click(screen.getByRole("button", { name: "Pinear mensaje" }));
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+      });
+
+      expect(dispatches).toEqual([true, true]);
+      expect(screen.getByRole("button", { name: "Despinear mensaje" })).toHaveAttribute("aria-pressed", "true");
+      expect(toast.error).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reverts an optimistic pin when the request fails", async () => {
     vi.useFakeTimers(DEBOUNCE_FAKE_TIMERS);
     const user = userEvent.setup({

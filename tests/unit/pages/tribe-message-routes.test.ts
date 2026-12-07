@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { vi, describe, it, expect, beforeEach, type Mock } from "vitest";
 import { POST as POST_CREATE } from "@/app/api/tribes/[slug]/messages/route";
 import {
@@ -928,6 +929,28 @@ describe("Tribe message routes", () => {
       "tribe-round:matematica-pro",
       { expire: 0 }
     );
+  });
+
+  it("sends the desired pin state to the use case, including false", async () => {
+    toggleMessagePin.mockResolvedValue({ isPinned: false, pinnedAt: null, status: "unpinned" });
+
+    const response = await POST_PIN(
+      buildJsonRequest({ pinned: false }),
+      buildRouteContext("7a7850d3-8d4a-4ae9-ac94-6589c6a4d1e2")
+    );
+
+    expect(response.status).toBe(200);
+    expect(toggleMessagePin).toHaveBeenCalledWith(expect.objectContaining({ pinned: false }));
+  });
+
+  it("rejects an invalid desired pin state before any toggle", async () => {
+    const response = await POST_PIN(
+      buildJsonRequest({ pinned: "true" }),
+      buildRouteContext("7a7850d3-8d4a-4ae9-ac94-6589c6a4d1e2")
+    );
+
+    expect(response.status).toBe(400);
+    expect(toggleMessagePin).not.toHaveBeenCalled();
   });
 
   it("returns a safe warning when the pin limit is reached", async () => {

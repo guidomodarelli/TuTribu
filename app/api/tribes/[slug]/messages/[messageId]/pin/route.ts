@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { messagePinResponseSchema } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
 import { MESSAGE_MUTATION_STATUS } from "@/src/modules/messages/constants/message-round";
 import { revalidateTribeRoundCache } from "@/src/modules/messages/infrastructure/cache/tribe-round-cache-revalidation";
 import {
@@ -16,6 +18,7 @@ const TOGGLE_MESSAGE_PIN_ROUTE_LOG = {
 
 const TOGGLE_MESSAGE_PIN_ROUTE_RESPONSE = {
   forbiddenMessage: "No tenes permisos para pinear este mensaje.",
+  invalidBodyMessage: "No pudimos leer el estado del pin. Actualizá el Fogón e intentá de nuevo.",
   limitReachedMessage: "Solo podes pinear hasta 3 mensajes en el fogón.",
   notFoundMessage: "No pudimos encontrar el mensaje.",
   pinnedMessage: "Mensaje pineado.",
@@ -23,6 +26,9 @@ const TOGGLE_MESSAGE_PIN_ROUTE_RESPONSE = {
   unauthorizedMessage: "Inicia sesion para pinear mensajes.",
   unpinnedMessage: "Mensaje despineado.",
 } as const;
+
+/** The optional desired state allows safe retries and accepts the legacy empty request. */
+const PIN_BODY_SCHEMA = z.strictObject({ pinned: z.boolean().optional() });
 
 type ToggleMessagePinResult = Awaited<
   ReturnType<RequestModules["messages"]["useCases"]["toggleMessagePin"]>
@@ -34,22 +40,22 @@ function createPostResultResponse(result: ToggleMessagePinResult, slug: string):
       revalidateTribeRoundCache(slug);
 
       return createRouteJsonResponse(
-        {
+        messagePinResponseSchema.parse({
           isPinned: true,
           message: TOGGLE_MESSAGE_PIN_ROUTE_RESPONSE.pinnedMessage,
           pinnedAt: result.pinnedAt,
-        },
+        }),
         HTTP_STATUS.ok
       );
     case MESSAGE_MUTATION_STATUS.unpinned:
       revalidateTribeRoundCache(slug);
 
       return createRouteJsonResponse(
-        {
+        messagePinResponseSchema.parse({
           isPinned: false,
           message: TOGGLE_MESSAGE_PIN_ROUTE_RESPONSE.unpinnedMessage,
           pinnedAt: null,
-        },
+        }),
         HTTP_STATUS.ok
       );
     case MESSAGE_MUTATION_STATUS.pinLimitReached:
@@ -80,7 +86,19 @@ export async function POST(
     context,
     { log: TOGGLE_MESSAGE_PIN_ROUTE_LOG, response: TOGGLE_MESSAGE_PIN_ROUTE_RESPONSE },
     async ({ member, messageId, modules, slug }) => {
+      const body: unknown = request.body === null ? {} : await request.json().catch(() => null);
+      const parsed = PIN_BODY_SCHEMA.safeParse(body);
+
+      if (!parsed.success) {
+        return createRouteJsonResponse(
+          { message: TOGGLE_MESSAGE_PIN_ROUTE_RESPONSE.invalidBodyMessage },
+          HTTP_STATUS.badRequest
+        );
+      }
+
+      const { pinned } = parsed.data;
       const result = await modules.messages.useCases.toggleMessagePin({
+        ...(pinned === undefined ? {} : { pinned }),
         messageId,
         tribeSlug: slug,
         userId: member.id,

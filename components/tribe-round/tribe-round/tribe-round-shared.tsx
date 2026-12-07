@@ -576,12 +576,6 @@ export type ToggleLikeResponse = {
   message?: string;
 };
 
-export type TogglePinResponse = {
-  isPinned?: boolean;
-  message?: string;
-  pinnedAt?: string | null;
-};
-
 export type UpdateCreatedAtResponse = {
   createdAt?: string;
   message?: string;

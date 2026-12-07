@@ -58,6 +58,8 @@ export type ToggleMessageLikeCommand = {
 };
 
 export type ToggleMessagePinCommand = {
+  /** Desired state for idempotent requests. Omit to preserve the legacy toggle. */
+  pinned?: boolean;
   tribeSlug: string;
   messageId: string;
   userId: string;
