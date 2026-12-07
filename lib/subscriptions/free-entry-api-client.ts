@@ -4,11 +4,11 @@ import {
   setOpenFreeEntryResponseSchema,
 } from "@/src/modules/subscriptions/application/results/free-entry-public-dto-schemas";
 import { FREE_ENTRY_COPY } from "@/src/modules/subscriptions/constants/free-entry";
-import { readConfirmedSubscriptionMutation } from "./confirmed-subscription-mutation";
+import { readConfirmedMutation } from "@/lib/trpc/confirmed-mutation";
 
 /** Confirms the current membership entry option. */
 export function selectFreeEntryRequest(tribeSlug: string) {
-  return readConfirmedSubscriptionMutation(
+  return readConfirmedMutation(
     () => browserTrpc.subscriptions.selectFreeEntry.mutate({ tribeSlug }),
     selectFreeEntryResponseSchema,
     FREE_ENTRY_COPY.currentUnconfirmed
@@ -17,7 +17,7 @@ export function selectFreeEntryRequest(tribeSlug: string) {
 
 /** Confirms the setting before keeping the optimistic toggle. */
 export function setOpenFreeEntryRequest(tribeSlug: string, enabled: boolean) {
-  return readConfirmedSubscriptionMutation(
+  return readConfirmedMutation(
     () => browserTrpc.subscriptions.setOpenFreeEntry.mutate({ tribeSlug, enabled }),
     setOpenFreeEntryResponseSchema.refine((result) => result.openFreeJoinEnabled === enabled),
     FREE_ENTRY_COPY.openJoinUnconfirmed

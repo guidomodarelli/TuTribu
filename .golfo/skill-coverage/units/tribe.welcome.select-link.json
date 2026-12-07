@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "tribe.welcome.select-link",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Tribu",
+    "page": "Bienvenida",
+    "section": "Recursos",
+    "subflow": "Elegir un recurso de Bienvenida"
+  },
+  "description": "Registra la elección y abre el destino solo cuando TuTribu confirma el recurso elegido.",
+  "routes": [
+    "/[slug]/bienvenida"
+  ],
+  "entries": [
+    {
+      "path": "hooks/use-tribe-welcome-link-selection.ts",
+      "symbol": "useTribeWelcomeLinkSelection"
+    },
+    {
+      "path": "lib/tribes/welcome-link-selection-api-client.ts",
+      "symbol": "recordWelcomeLinkSelectionRequest"
+    },
+    {
+      "path": "app/api/trpc/[procedure]/route.ts",
+      "symbol": "POST"
+    }
+  ],
+  "dependsOn": [
+    {
+      "path": "src/modules/tribes/setup.ts",
+      "role": "server",
+      "symbol": "buildTribesModule",
+      "reason": "La selección de recursos resuelve la sesión y el repositorio desde la raíz de composición."
+    },
+    {
+      "path": "src/modules/tribes/infrastructure/repositories/postgres-tribe-welcome-selection-repository.ts",
+      "role": "server",
+      "symbol": "PostgresTribeWelcomeSelectionRepository",
+      "reason": "La selección de recursos resuelve la sesión y el repositorio desde la raíz de composición."
+    },
+    {
+      "path": "src/modules/auth/setup.ts",
+      "role": "server",
+      "symbol": "buildAuthModule",
+      "reason": "La selección de recursos resuelve la sesión y el repositorio desde la raíz de composición."
+    },
+    {
+      "path": "src/modules/auth/infrastructure/repositories/better-auth-session-repository.ts",
+      "role": "server",
+      "symbol": "BetterAuthSessionRepository",
+      "reason": "La selección de recursos resuelve la sesión y el repositorio desde la raíz de composición."
+    },
+    {
+      "path": "src/modules/auth/infrastructure/composition/authenticated-account-provider.ts",
+      "role": "server",
+      "symbol": "createRequestAuthenticatedAccountProvider",
+      "reason": "La selección de recursos resuelve la sesión y el repositorio desde la raíz de composición."
+    }
+  ],
+  "origin": "curated"
+}

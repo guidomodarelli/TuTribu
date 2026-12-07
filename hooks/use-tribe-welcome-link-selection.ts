@@ -1,20 +1,10 @@
 import { useRef, useState } from "react";
 import { toast } from "@golfo/ui";
 
+import { recordWelcomeLinkSelectionRequest } from "@/lib/tribes/welcome-link-selection-api-client";
+import { MutationConfirmationError } from "@/lib/trpc/confirmed-mutation";
 import type { TribeWelcomeLinkResult } from "@/src/modules/tribes/application/results/tribe-welcome-result";
-
-const TRIBE_WELCOME_LINK_SELECTION_COPY = {
-  fallbackError:
-    "No pudimos registrar tu elección. Probá de nuevo en unos minutos.",
-} as const;
-
-const SELECTION_REQUEST = {
-  apiPrefix: "/api/tribes/",
-  contentTypeHeader: "Content-Type",
-  jsonContentType: "application/json",
-  postMethod: "POST",
-  selectionsSegment: "/welcome/selections",
-} as const;
+import { WELCOME_LINK_SELECTION_COPY } from "@/src/modules/tribes/constants/welcome-link-selection";
 
 const SELECTION_WINDOW_OPEN = {
   blankUrl: "about:blank",
@@ -70,32 +60,7 @@ export function useTribeWelcomeLinkSelection() {
     setPendingLinkId(link.id);
 
     try {
-      const response = await fetch(
-        SELECTION_REQUEST.apiPrefix +
-          encodeURIComponent(tribeSlug) +
-          SELECTION_REQUEST.selectionsSegment,
-        {
-          body: JSON.stringify({ welcomeLinkId: link.id }),
-          headers: {
-            [SELECTION_REQUEST.contentTypeHeader]:
-              SELECTION_REQUEST.jsonContentType,
-          },
-          method: SELECTION_REQUEST.postMethod,
-        }
-      );
-
-      if (!response.ok) {
-        const errorPayload = (await response.json().catch(() => null)) as {
-          message?: string;
-        } | null;
-
-        toast.error(
-          errorPayload?.message ||
-            TRIBE_WELCOME_LINK_SELECTION_COPY.fallbackError
-        );
-        destinationWindow?.close();
-        return;
-      }
+      await recordWelcomeLinkSelectionRequest({ tribeSlug, welcomeLinkId: link.id });
 
       if (destinationWindow) {
         destinationWindow.location.href = href;
@@ -104,9 +69,9 @@ export function useTribeWelcomeLinkSelection() {
       }
 
       onSelected?.();
-    } catch {
+    } catch (error) {
       destinationWindow?.close();
-      toast.error(TRIBE_WELCOME_LINK_SELECTION_COPY.fallbackError);
+      toast.error(error instanceof MutationConfirmationError ? error.message : WELCOME_LINK_SELECTION_COPY.unexpected);
     } finally {
       pendingSelectionRef.current = false;
       setPendingLinkId(null);

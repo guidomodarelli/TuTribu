@@ -54,6 +54,10 @@ import { MERCADO_PAGO_ACCOUNT_LABEL_COPY } from "@/src/modules/subscriptions/con
 import { TRIBE_SUBSCRIPTION_PRICE_STATUS, TRIBE_SUBSCRIPTION_PRODUCT_KEY } from "@/src/modules/subscriptions/constants/subscriptions";
 import type { TribePaymentIntegrationResult } from "@/src/modules/subscriptions/domain/repositories/tribe-payment-integration-repository";
 import { updateMercadoPagoAccountLabelInputSchema } from "@/src/modules/subscriptions/infrastructure/api/mercado-pago-account-label-request-schema";
+import { welcomeLinkSelectionResponseSchema } from "@/src/modules/tribes/application/results/welcome-link-selection-public-dto-schema";
+import { TRIBE_WELCOME_SELECTION_STATUS } from "@/src/modules/tribes/constants/tribe-welcome";
+import { WELCOME_LINK_SELECTION_COPY } from "@/src/modules/tribes/constants/welcome-link-selection";
+import { recordWelcomeLinkSelectionInputSchema } from "@/src/modules/tribes/infrastructure/api/schemas/welcome-link-selection-request-schema";
 import { resolvePublicAppBaseUrl } from "@/src/modules/shared/infrastructure/backend/public-app-base-url";
 import type { createRequestModules } from "@/src/modules/setup";
 
@@ -76,6 +80,7 @@ export type TrpcRequestContext = {
   tribes: Pick<
     RequestModules["tribes"]["useCases"],
     | "createTribeInvitation"
+    | "recordTribeWelcomeSelection"
     | "revokeTribeInvitation"
     | "updateTribeInvitationReferralMetadata"
     | "updateTribeInvitationSubscriptionAssociation"
@@ -326,6 +331,27 @@ function assertFreeEntryUpdated(result: TribeFreeJoinMutationResult) {
   }
 }
 
+const WELCOME_LINK_SELECTION_PROCEDURE = "welcome.selectLink";
+const WELCOME_LINK_SELECTION_RPC_MESSAGE: Partial<Record<TRPCError["code"], string>> = {
+  BAD_REQUEST: WELCOME_LINK_SELECTION_COPY.invalidPayload,
+  FORBIDDEN: WELCOME_LINK_SELECTION_COPY.forbidden,
+  NOT_FOUND: WELCOME_LINK_SELECTION_COPY.invalidLink,
+  UNAUTHORIZED: WELCOME_LINK_SELECTION_COPY.unauthorized,
+};
+
+type WelcomeSelectionFailureCode =
+  | typeof TRIBE_WELCOME_SELECTION_STATUS.forbidden
+  | typeof TRIBE_WELCOME_SELECTION_STATUS.invalidLink;
+
+/** Retains the reason a Welcome resource could not be recorded. */
+class WelcomeSelectionError extends Error {
+  override name = "WelcomeSelectionError";
+
+  constructor(readonly code: WelcomeSelectionFailureCode) {
+    super("Welcome link selection was rejected");
+  }
+}
+
 const trpc = initTRPC.context<TrpcRequestContext>().create({
   errorFormatter({ error, path, shape }) {
     const invitationMessage = path ? INVITATION_RPC_MESSAGES[path]?.[error.code] : undefined;
@@ -336,9 +362,12 @@ const trpc = initTRPC.context<TrpcRequestContext>().create({
       ? REMOVE_TRIBE_MESSAGE_RPC_MESSAGE[error.code]
       : undefined;
     const subscriptionMessage = path ? SUBSCRIPTION_RPC_MESSAGES[path]?.[error.code] : undefined;
+    const welcomeSelectionMessage = path === WELCOME_LINK_SELECTION_PROCEDURE
+      ? WELCOME_LINK_SELECTION_RPC_MESSAGE[error.code]
+      : undefined;
     const message = error.code === "NOT_FOUND" && path === "notifications.markRead"
       ? NOTIFICATION_ROUTE_RESPONSE.notificationNotFoundMessage
-      : invitationMessage ?? channelMessage ?? subscriptionMessage ?? messageRemovalCopy ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
+      : invitationMessage ?? channelMessage ?? subscriptionMessage ?? messageRemovalCopy ?? welcomeSelectionMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
 
     return {
       code: shape.code,
@@ -535,6 +564,22 @@ export const appRouter = trpc.router({
       .mutation(async ({ ctx, input }) =>
         confirmAccountLabelUpdate(await ctx.subscriptions.updateTribePaymentIntegrationAccountLabel(input))
       ),
+  }),
+  welcome: trpc.router({
+    selectLink: memberMutation
+      .input(recordWelcomeLinkSelectionInputSchema)
+      .output(welcomeLinkSelectionResponseSchema)
+      .mutation(async ({ ctx, input }) => {
+        const result = await ctx.tribes.recordTribeWelcomeSelection(input);
+        if (result.status !== TRIBE_WELCOME_SELECTION_STATUS.recorded) {
+          throw new TRPCError({
+            code: result.status === TRIBE_WELCOME_SELECTION_STATUS.invalidLink ? "NOT_FOUND" : "FORBIDDEN",
+            cause: new WelcomeSelectionError(result.status),
+          });
+        }
+
+        return { message: WELCOME_LINK_SELECTION_COPY.recorded, welcomeLinkId: input.welcomeLinkId };
+      }),
   }),
 });
 

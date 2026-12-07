@@ -1,3 +1,4 @@
+import { WELCOME_LINK_SELECTION_COPY } from "@/src/modules/tribes/constants/welcome-link-selection";
 import { TRIBE_WELCOME_SELECTION_STATUS } from "@/src/modules/tribes/constants/tribe-welcome";
 import { handleGuardedMemberRoute, type TribeRouteContext } from "@/app/api/member-route-scope";
 import { HTTP_STATUS } from "@/app/api/route-http-status";
@@ -7,17 +8,6 @@ const WELCOME_SELECTION_ROUTE_LOG = {
   feature: "tribes",
   operation: "record-tribe-welcome-selection",
   recordFailureMessage: "Tribe welcome selection record failed",
-} as const;
-
-const WELCOME_SELECTION_ROUTE_RESPONSE = {
-  forbiddenMessage: "No tenés acceso a esta tribu.",
-  invalidLinkMessage:
-    "Ese botón ya no está disponible. Pedile al líder que lo revise.",
-  invalidPayloadMessage: "Falta el botón que querías marcar.",
-  recordedMessage: "Elección registrada.",
-  unauthorizedMessage: "Iniciá sesión para registrar tu elección.",
-  unexpectedMessage:
-    "No pudimos registrar tu elección. Probá de nuevo en unos minutos.",
 } as const;
 
 const UUID_PATTERN =
@@ -43,7 +33,7 @@ function readWelcomeLinkId(value: unknown): string | null {
 const MEMBER_ROUTE_SCOPE = {
   feature: WELCOME_SELECTION_ROUTE_LOG.feature,
   operation: WELCOME_SELECTION_ROUTE_LOG.operation,
-  unauthorizedMessage: WELCOME_SELECTION_ROUTE_RESPONSE.unauthorizedMessage,
+  unauthorizedMessage: WELCOME_LINK_SELECTION_COPY.unauthorized,
 } as const;
 
 export async function POST(
@@ -59,14 +49,14 @@ export async function POST(
     {
       logMessage: WELCOME_SELECTION_ROUTE_LOG.recordFailureMessage,
       readMetadata: (viewerId) => ({ slug, viewerId, welcomeLinkId }),
-      responseMessage: WELCOME_SELECTION_ROUTE_RESPONSE.unexpectedMessage,
+      responseMessage: WELCOME_LINK_SELECTION_COPY.unexpected,
     },
     async ({ modules }) => {
       const parsedBody: unknown = await request.json().catch(() => null);
 
       if (!isPayloadObject(parsedBody)) {
         return createJsonResponse(
-          { message: WELCOME_SELECTION_ROUTE_RESPONSE.invalidPayloadMessage },
+          { message: WELCOME_LINK_SELECTION_COPY.invalidPayload },
           HTTP_STATUS.badRequest
         );
       }
@@ -75,7 +65,7 @@ export async function POST(
 
       if (!welcomeLinkId) {
         return createJsonResponse(
-          { message: WELCOME_SELECTION_ROUTE_RESPONSE.invalidPayloadMessage },
+          { message: WELCOME_LINK_SELECTION_COPY.invalidPayload },
           HTTP_STATUS.badRequest
         );
       }
@@ -88,18 +78,18 @@ export async function POST(
       switch (result.status) {
         case TRIBE_WELCOME_SELECTION_STATUS.recorded:
           return createJsonResponse(
-            { message: WELCOME_SELECTION_ROUTE_RESPONSE.recordedMessage },
+            { message: WELCOME_LINK_SELECTION_COPY.recorded },
             HTTP_STATUS.ok
           );
         case TRIBE_WELCOME_SELECTION_STATUS.invalidLink:
           return createJsonResponse(
-            { message: WELCOME_SELECTION_ROUTE_RESPONSE.invalidLinkMessage },
+            { message: WELCOME_LINK_SELECTION_COPY.invalidLink },
             HTTP_STATUS.badRequest
           );
         case TRIBE_WELCOME_SELECTION_STATUS.forbidden:
         default:
           return createJsonResponse(
-            { message: WELCOME_SELECTION_ROUTE_RESPONSE.forbiddenMessage },
+            { message: WELCOME_LINK_SELECTION_COPY.forbidden },
             HTTP_STATUS.forbidden
           );
       }
