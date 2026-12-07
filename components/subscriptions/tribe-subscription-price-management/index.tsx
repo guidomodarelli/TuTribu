@@ -19,6 +19,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { z } from "zod";
 import { flushSync } from "react-dom";
 import {
   AlertCircleIcon,
@@ -48,6 +49,11 @@ import { FREE_ENTRY_COPY } from "@/src/modules/subscriptions/constants/free-entr
 import { selectCurrentSubscriptionPriceRequest } from "@/lib/subscriptions/current-subscription-price-api-client";
 import { updateMercadoPagoAccountLabelRequest } from "@/lib/subscriptions/mercado-pago-account-label-api-client";
 import { MERCADO_PAGO_ACCOUNT_LABEL_COPY } from "@/src/modules/subscriptions/constants/mercado-pago-account-label";
+import {
+  subscriptionPriceDeleteOutcomeSchema,
+  subscriptionPriceDeletionResponseSchema,
+  subscriptionPriceSaveResponseSchema,
+} from "@/src/modules/subscriptions/application/results/subscription-price-mutation-public-dto-schemas";
 import { MERCADO_PAGO_CONNECTION_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import type { TribeInvitationListItemResult } from "@/src/modules/tribes/application/results/tribe-invitation-result";
 import { BUENOS_AIRES_TIME_ZONE } from "@/src/constants/date-time";
@@ -781,6 +787,39 @@ function readErrorMessage(error: unknown, fallbackMessage: string): string {
   return error instanceof Error ? error.message : fallbackMessage;
 }
 
+const UNCONFIRMED_PRICE_SAVE = "No pudimos confirmar el guardado del precio. Actualizá Precios para comprobarlo.";
+const UNCONFIRMED_PRICE_DELETION = "No pudimos confirmar la eliminación del precio. Actualizá Precios para comprobarlo.";
+const INVALID_PRICE_MUTATION_CONFIRMATION = "invalid_confirmation";
+
+/** Carries a safe message when a successful HTTP status does not confirm the price. */
+class PriceMutationConfirmationError extends Error {
+  override name = "PriceMutationConfirmationError";
+  readonly code = INVALID_PRICE_MUTATION_CONFIRMATION;
+
+  constructor(message: string, cause: unknown) {
+    super(message, { cause });
+  }
+}
+
+/** Checks the relevant price identity before the interface applies the outcome. */
+function confirmPriceMutation<Confirmation>(
+  schema: z.ZodType<Confirmation>,
+  response: unknown,
+  unconfirmedMessage: string
+): Confirmation {
+  const confirmation = schema.safeParse(response);
+  if (!confirmation.success) {
+    throw new PriceMutationConfirmationError(unconfirmedMessage, confirmation.error);
+  }
+  return confirmation.data;
+}
+
+function readPriceMutationErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof PriceMutationConfirmationError || error instanceof PriceRequestError
+    ? error.message
+    : fallback;
+}
+
 /**
  * Detects a request error that carries amount or trial field errors.
  *
@@ -1444,6 +1483,7 @@ type CreatePriceHandlerOptions = {
   isBlocked: boolean;
   isCreateTrialFrequencyValid: boolean;
   tribeSlug: string;
+  setIsFreeJoinCurrent: (isCurrent: boolean) => void;
 };
 
 /**
@@ -1459,6 +1499,7 @@ function createCreatePriceHandler({
   effectiveSelectedPaymentIntegrationId,
   isBlocked,
   isCreateTrialFrequencyValid,
+  setIsFreeJoinCurrent,
   tribeSlug,
 }: CreatePriceHandlerOptions) {
   return async (event: SubmitEvent<HTMLFormElement>) => {
@@ -1498,12 +1539,17 @@ function createCreatePriceHandler({
         }
       );
 
-      if (response.price) {
-        applyPriceMutationResponse(response.price);
+      const confirmed = confirmPriceMutation(
+        subscriptionPriceSaveResponseSchema.refine(({ price }) => readPriceProduct(price) === draft.priceProduct),
+        response,
+        UNCONFIRMED_PRICE_SAVE
+      );
+      applyPriceMutationResponse(confirmed.price);
+      if (confirmed.price.isCurrent && readPriceProduct(confirmed.price) === PRICE_PRODUCT.membership) {
+        setIsFreeJoinCurrent(false);
       }
-
       draft.resetDraft();
-      toast.success(response.message ?? PRICE_MANAGEMENT_COPY.createButton);
+      toast.success(confirmed.message);
     } catch (error) {
       if (hasPriceFieldErrors(error)) {
         actions.setFieldErrors(error.fieldErrors);
@@ -1511,7 +1557,7 @@ function createCreatePriceHandler({
         return;
       }
 
-      toast.error(readErrorMessage(error, PRICE_MANAGEMENT_COPY.fallbackCreateError));
+      toast.error(readPriceMutationErrorMessage(error, PRICE_MANAGEMENT_COPY.fallbackCreateError));
     } finally {
       actions.setPendingAction(null);
     }
@@ -1621,12 +1667,14 @@ async function savePriceEdit({
       }
     );
 
-    if (response.price) {
-      applyPriceMutationResponse(response.price);
-    }
-
+    const confirmed = confirmPriceMutation(
+      subscriptionPriceSaveResponseSchema.refine(({ price }) => price.id === editingPrice.id),
+      response,
+      UNCONFIRMED_PRICE_SAVE
+    );
+    applyPriceMutationResponse(confirmed.price);
     actions.closePriceEditor(editingPrice.id);
-    toast.success(response.message ?? PRICE_MANAGEMENT_COPY.saveEditButton);
+    toast.success(confirmed.message);
   } catch (error) {
     if (hasPriceFieldErrors(error)) {
       actions.setFieldErrors(error.fieldErrors);
@@ -1634,7 +1682,7 @@ async function savePriceEdit({
       return;
     }
 
-    toast.error(readErrorMessage(error, PRICE_MANAGEMENT_COPY.fallbackUpdateError));
+    toast.error(readPriceMutationErrorMessage(error, PRICE_MANAGEMENT_COPY.fallbackUpdateError));
   } finally {
     actions.setPendingAction(null);
   }
@@ -1657,20 +1705,15 @@ type LinkedInvitationsDeletion = {
 };
 
 /**
- * Removes the deleted price from the list when the API reports one.
+ * Removes the price whose deletion was confirmed.
  *
  * @param setPriceItems - Price list setter.
- * @param deletedPriceId - Price removed by the API, if any.
+ * @param deletedPriceId - Price identified by the server.
  */
-function removeDeletedPrice(
-  setPriceItems: SetPriceItems,
-  deletedPriceId: string | undefined
-) {
-  if (deletedPriceId) {
-    setPriceItems((currentPrices) =>
-      currentPrices.filter((price) => price.id !== deletedPriceId)
-    );
-  }
+function removeDeletedPrice(setPriceItems: SetPriceItems, deletedPriceId: string) {
+  setPriceItems((currentPrices) =>
+    currentPrices.filter((price) => price.id !== deletedPriceId)
+  );
 }
 
 /**
@@ -1751,8 +1794,20 @@ function createPriceLifecycleHandlers(options: PriceRowActionOptions) {
         PRICE_MANAGEMENT_REQUEST.deleteMethod
       );
 
-      removeDeletedPrice(options.setPriceItems, response.deletedPriceId);
-      toast.success(response.message ?? PRICE_MANAGEMENT_COPY.removeButton);
+      const confirmed = confirmPriceMutation(
+        subscriptionPriceDeleteOutcomeSchema.refine((result) =>
+          ("deletedPriceId" in result ? result.deletedPriceId : result.price.id) === price.id
+        ),
+        response,
+        UNCONFIRMED_PRICE_DELETION
+      );
+
+      if ("deletedPriceId" in confirmed) {
+        removeDeletedPrice(options.setPriceItems, confirmed.deletedPriceId);
+      } else {
+        options.applyPriceMutationResponse(confirmed.price);
+      }
+      toast.success(confirmed.message);
     } catch (error) {
       handleDeletePriceError(error, price, options);
     } finally {
@@ -1789,7 +1844,7 @@ function handleDeletePriceError(
     return;
   }
 
-  toast.error(readErrorMessage(error, PRICE_MANAGEMENT_COPY.fallbackDeleteError));
+  toast.error(readPriceMutationErrorMessage(error, PRICE_MANAGEMENT_COPY.fallbackDeleteError));
 }
 
 /**
@@ -1959,11 +2014,16 @@ function useLinkedInvitationsDeletion({
         { invitationActions: selections }
       );
 
-      removeDeletedPrice(setPriceItems, response.deletedPriceId);
-      toast.success(response.message ?? PRICE_MANAGEMENT_COPY.removeButton);
+      const confirmed = confirmPriceMutation(
+        subscriptionPriceDeletionResponseSchema.refine(({ deletedPriceId }) => deletedPriceId === priceId),
+        response,
+        UNCONFIRMED_PRICE_DELETION
+      );
+      removeDeletedPrice(setPriceItems, confirmed.deletedPriceId);
+      toast.success(confirmed.message);
       setLinkedInvitationsDeletion(null);
     } catch (error) {
-      toast.error(readErrorMessage(error, PRICE_MANAGEMENT_COPY.fallbackDeleteError));
+      toast.error(readPriceMutationErrorMessage(error, PRICE_MANAGEMENT_COPY.fallbackDeleteError));
     } finally {
       setIsSubmittingLinkedInvitationsDeletion(false);
     }
@@ -3551,6 +3611,7 @@ function createPriceManagementHandlers(
       effectiveSelectedPaymentIntegrationId,
       isBlocked: guards.isMercadoPagoConnectionRequired || guards.isPaymentIntegrationSelectionRequired,
       isCreateTrialFrequencyValid: !state.draft.isTrialEnabled || isValidDayTrialFrequency(state.draft.trialFrequency),
+      setIsFreeJoinCurrent,
       tribeSlug,
     }),
     freeJoin: createFreeJoinHandlers({ ...state.openFreeJoin, setIsFreeJoinCurrent, setPendingAction: actions.setPendingAction, setPriceItems, tribeSlug }),

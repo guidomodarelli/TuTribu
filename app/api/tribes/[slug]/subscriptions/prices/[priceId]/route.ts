@@ -4,6 +4,7 @@
  * @module tribe-subscription-price-route
  */
 
+import { subscriptionPriceDeleteOutcomeSchema, subscriptionPriceSaveResponseSchema } from "@/src/modules/subscriptions/application/results/subscription-price-mutation-public-dto-schemas";
 import {
   TRIBE_SUBSCRIPTION_PRICE_STATUS,
   TRIBE_SUBSCRIPTION_TRIAL_MAXIMUM_DAYS,
@@ -157,10 +158,10 @@ function createPatchResultResponse(result: UpdateTribeSubscriptionPriceResult, b
     case TRIBE_SUBSCRIPTION_PRICE_STATUS.current:
     case TRIBE_SUBSCRIPTION_PRICE_STATUS.updated:
       return createRouteJsonResponse(
-        {
+        subscriptionPriceSaveResponseSchema.parse({
           message: PRICE_ITEM_ROUTE_RESPONSE.updatedMessage,
           price: result.price,
-        },
+        }),
         HTTP_STATUS.ok
       );
     case TRIBE_SUBSCRIPTION_PRICE_STATUS.invalidInput:
@@ -237,18 +238,18 @@ async function createDeleteResultResponse(
   switch (result.status) {
     case TRIBE_SUBSCRIPTION_PRICE_STATUS.canceled:
       return createRouteJsonResponse(
-        {
+        subscriptionPriceDeleteOutcomeSchema.parse({
           message: PRICE_ITEM_ROUTE_RESPONSE.canceledMessage,
           price: result.price,
-        },
+        }),
         HTTP_STATUS.ok
       );
     case TRIBE_SUBSCRIPTION_PRICE_STATUS.deleted:
       return createRouteJsonResponse(
-        {
+        subscriptionPriceDeleteOutcomeSchema.parse({
           deletedPriceId: priceId,
           message: PRICE_ITEM_ROUTE_RESPONSE.deletedMessage,
-        },
+        }),
         HTTP_STATUS.ok
       );
     case TRIBE_SUBSCRIPTION_PRICE_STATUS.hasSubscribers:
