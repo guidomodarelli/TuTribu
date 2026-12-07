@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { vi, describe, it, expect, beforeEach, type Mock } from "vitest";
 import { POST } from "@/app/api/tribes/[slug]/courses/lessons/files/uploads/route";
 import { COURSE_MUTATION_STATUS } from "@/src/modules/courses/constants/courses";
