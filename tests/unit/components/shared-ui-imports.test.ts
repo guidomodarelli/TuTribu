@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { ESLint, Linter } from "eslint";
 import { expect, it } from "vitest";
 
