@@ -1,3 +1,4 @@
+import { messageContentUpdateResponseSchema } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
 import {
   MESSAGE_FILES,
   MESSAGE_MEDIA_KIND,
@@ -311,7 +312,7 @@ function createPatchResultResponse(result: UpdateTribeMessageContentResult, slug
       revalidateTribeRoundCache(slug);
 
       return createRouteJsonResponse(
-        {
+        messageContentUpdateResponseSchema.parse({
           content: result.content,
           message: UPDATE_MESSAGE_ROUTE_RESPONSE.successMessage,
           messageId: result.messageId,
@@ -319,7 +320,7 @@ function createPatchResultResponse(result: UpdateTribeMessageContentResult, slug
           ...(result.media !== undefined ? { media: result.media } : {}),
           ...(result.poll !== undefined ? { poll: result.poll } : {}),
           title: result.title,
-        },
+        }),
         HTTP_STATUS.ok
       );
     case MESSAGE_MUTATION_STATUS.invalidContent:

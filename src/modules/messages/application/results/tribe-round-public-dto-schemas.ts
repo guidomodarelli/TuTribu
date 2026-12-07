@@ -88,6 +88,31 @@ const messageFileSchema = z.object({
   sortOrder: z.number(),
 }) satisfies z.ZodType<MessageFileResult>;
 
+/** Confirmed changes to a message, including the target identifier. */
+export const messageContentUpdateResponseSchema = z.object({
+  content: z.string(),
+  files: z.array(messageFileSchema).optional(),
+  media: z.array(messageMediaSchema).optional(),
+  message: z.string().min(1).optional(),
+  messageId: z.string().min(1),
+  poll: messagePollSchema.nullable().optional(),
+  title: z.string(),
+});
+
+/** The stored date can be compared by instant even if its UTC offset changes. */
+export const messageCreatedAtUpdateResponseSchema = z.object({
+  createdAt: instantSchema,
+  message: z.string().min(1).optional(),
+});
+
+/** A confirmed vote returns the poll with the viewer choices and aggregate counts. */
+export const messagePollVoteResponseSchema = z.object({
+  message: z.string().min(1).optional(),
+  poll: messagePollSchema,
+});
+
+export type MessageContentUpdateResponse = z.infer<typeof messageContentUpdateResponseSchema>;
+
 const tribeRoundMessageSchema = z.object({
   author: tribeRoundAuthorSchema,
   channel: tribeChannelSchema,
@@ -113,6 +138,20 @@ const tribeRoundMessageSchema = z.object({
   replyCount: countSchema,
   title: z.string().nullable(),
 }) satisfies z.ZodType<TribeRoundMessageResult>;
+
+/** Publishing confirms either a saved message or a replay of the same original submission. */
+export const messageCreationResponseSchema = z.union([
+  z.object({
+    message: z.string().min(1).optional(),
+    replayed: z.literal(false).optional(),
+    tribeMessage: tribeRoundMessageSchema,
+  }),
+  z.object({
+    message: z.string().min(1).optional(),
+    messageId: z.string().min(1).optional(),
+    replayed: z.literal(true),
+  }),
+]);
 
 const tribeRoundPaginationSchema = z.object({
   currentPage: z.int().positive(),

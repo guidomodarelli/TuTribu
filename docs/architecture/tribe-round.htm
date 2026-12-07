@@ -67,6 +67,7 @@ code{font-family:'DM Mono',monospace;background:#f0ede6;padding:1px 5px;border-r
 <div class="section">
   <div class="section-num">03</div>
   <div class="section-title">Publicar y reaccionar sin duplicar ni invertir</div>
+  <p>Las rutas y el cliente validan la respuesta de publicar, editar título o contenido, mover la fecha y votar. La reproducción de una publicación debe confirmarse con <code>replayed: true</code>. Una edición debe coincidir con el mensaje y el instante solicitado cuando se cambia la fecha. Un voto debe confirmar la misma encuesta. Si falta confirmación, la interfaz conserva el borrador o restaura el voto anterior.</p>
   <p>Publicar y dar Me gusta son optimistas en el cliente, pero el servidor decide el resultado. Una respuesta perdida no prueba que la escritura falló, así que los dos contratos son idempotentes.</p>
   <table>
     <tr><th>Aspecto</th><th>Decisión</th></tr>

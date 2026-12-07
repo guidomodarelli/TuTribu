@@ -6,7 +6,7 @@ import { type PaginationClickEvent, toast } from "@golfo/ui";
 import { DeleteMessageRequestError, deleteTribeMessageRequest } from "@/lib/messages/tribe-message-deletion-api-client";
 import { TRIBE_MESSAGE_DELETION_COPY } from "@/src/modules/messages/constants/tribe-message-deletion";
 import { isInPageLinkClick } from "@/lib/plain-link-click";
-import { tribeMessageReplyCreationResponseSchema } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
+import { messageCreatedAtUpdateResponseSchema, tribeMessageReplyCreationResponseSchema } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
 import { MESSAGE_MEDIA_KIND } from "@/src/modules/messages/constants/message-round";
 import type { TribeRoundMessageResult, TribeRoundReplyResult, TribeRoundResult } from "@/src/modules/messages/application/results/tribe-round-result";
 import {
@@ -33,7 +33,6 @@ import {
   TRIBE_ROUND_NAVIGATION_SCROLL,
   TRIBE_ROUND_OPTIMISTIC,
   TRIBE_ROUND_REPLY_LOAD_STATUS,
-  type UpdateCreatedAtResponse,
 } from "./tribe-round-shared";
 import { isCurrentAction, type TribeRoundController } from "./use-tribe-round-controller";
 import { resetMessageComposer } from "./composer-draft-actions";
@@ -305,40 +304,57 @@ export const handleSubmitCreatedAt = async (controller: TribeRoundController, ev
       ? originalCreatedAt
       : parsedDate.toISOString();
 
+  const actionTribeSlug = controller.tribeSlug;
+  const actionToken = controller.currentActionTokenRef.current + 1;
+  controller.currentActionTokenRef.current = actionToken;
   controller.setPendingActionId(messageId);
 
   try {
-    const response = await submitJsonRequest<UpdateCreatedAtResponse>(
-      TRIBE_ROUND_ENDPOINT.createdAt(controller.tribeSlug, messageId),
+    const response = await submitJsonRequest<unknown>(
+      TRIBE_ROUND_ENDPOINT.createdAt(actionTribeSlug, messageId),
       { createdAt: nextCreatedAt },
       undefined,
       TRIBE_ROUND_FORM.patchMethod
     );
 
-    const appliedCreatedAt =
-      typeof response.createdAt === "string" ? response.createdAt : nextCreatedAt;
+    if (!isCurrentAction(controller, actionToken, actionTribeSlug)) {
+      return;
+    }
+
+    const confirmation = messageCreatedAtUpdateResponseSchema.safeParse(response);
+    if (!confirmation.success || Date.parse(confirmation.data.createdAt) !== Date.parse(nextCreatedAt)) {
+      throw new Error(TRIBE_ROUND_COPY.messageEditCreatedAtError);
+    }
+
+    const { createdAt, message: successMessage } = confirmation.data;
 
     controller.setMessages((currentMessages) =>
       sortMessagesByPinnedState(
         currentMessages.map((message) =>
           message.id === messageId
-            ? { ...message, createdAt: appliedCreatedAt }
+            ? { ...message, createdAt }
             : message
         )
       )
     );
     // A timestamp move can cross page boundaries, so refresh the server view after the local update.
     controller.router.refresh();
-    toast.success(response.message ?? TRIBE_ROUND_COPY.messageEditCreatedAtSuccess);
+    toast.success(successMessage ?? TRIBE_ROUND_COPY.messageEditCreatedAtSuccess);
     closeEditCreatedAtDialog(controller);
   } catch (error) {
+    if (!isCurrentAction(controller, actionToken, actionTribeSlug)) {
+      return;
+    }
+
     toast.error(
       error instanceof Error
         ? error.message
         : TRIBE_ROUND_COPY.messageEditCreatedAtError
     );
   } finally {
-    controller.setPendingActionId(null);
+    if (isCurrentAction(controller, actionToken, actionTribeSlug)) {
+      controller.setPendingActionId(null);
+    }
   }
 };
 

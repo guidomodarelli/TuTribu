@@ -1,6 +1,11 @@
 /**
  * @file Message edit submission and optimistic message creation handlers.
  */
+import {
+  messageContentUpdateResponseSchema,
+  messageCreationResponseSchema,
+  type MessageContentUpdateResponse,
+} from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
 import type { SubmitEvent } from "react";
 import { toast } from "@golfo/ui";
 import { MESSAGE_MEDIA_KIND } from "@/src/modules/messages/constants/message-round";
@@ -12,7 +17,6 @@ import {
   buildOptimisticMessageMedia,
   buildPollPayload,
   type CreateMessageDraftSnapshot,
-  type CreateMessageResponse,
   findViewerTribeAuthor,
   getBlobImagePreviewUrls,
   getCreatedMessageWithStableImages,
@@ -32,7 +36,6 @@ import {
   TRIBE_ROUND_OPTIMISTIC,
   TRIBE_ROUND_RESET_KEY,
   type TribeRoundVisibleMessageResult,
-  type UpdateMessageContentResponse,
 } from "./tribe-round-shared";
 import { isCurrentAction, type TribeRoundController } from "./use-tribe-round-controller";
 import {
@@ -58,18 +61,16 @@ const settleEditedMessage = (controller: TribeRoundController, {
   persistingFileAssetIds,
   persistingImageAssetIds,
   response,
-  submitted,
 }: {
   messageId: string;
   persistingFileAssetIds: string[];
   persistingImageAssetIds: string[];
-  response: UpdateMessageContentResponse;
-  submitted: { content: string; title: string };
+  response: MessageContentUpdateResponse;
 }) => {
   controller.setMessages((currentMessages) =>
     currentMessages.map((message) =>
       message.id === messageId
-        ? applyMessageContentUpdate(message, response, submitted)
+        ? applyMessageContentUpdate(message, response)
         : message
     )
   );
@@ -94,20 +95,13 @@ const submitEditMessage = async (controller: TribeRoundController, {
     editingMessage?.poll?.totalVoteCount === 0 && controller.isPollComposerEnabled
       ? buildPollPayload(controller.pollAllowsMultipleVotes, controller.pollOptions)
       : undefined;
-  const missingRequirements = getMissingMessageRequirements({
+  if (reportComposerValidationErrors(controller, getMissingMessageRequirements({
     channelId: editingMessage?.channel.id ?? controller.selectedChannelId,
     content,
     mediaDrafts: controller.mediaDrafts,
-    poll: pollPayload
-      ? {
-          enabled: true,
-          options: controller.pollOptions,
-        }
-      : undefined,
+    poll: pollPayload ? { enabled: true, options: controller.pollOptions } : undefined,
     title,
-  });
-
-  if (reportComposerValidationErrors(controller, missingRequirements)) {
+  }))) {
     return;
   }
 
@@ -122,7 +116,7 @@ const submitEditMessage = async (controller: TribeRoundController, {
   controller.setPendingActionId(messageId);
 
   try {
-    const response = await submitJsonRequest<UpdateMessageContentResponse>(
+    const response = await submitJsonRequest<unknown>(
       TRIBE_ROUND_ENDPOINT.messageItem(actionTribeSlug, messageId),
       {
         content,
@@ -139,12 +133,19 @@ const submitEditMessage = async (controller: TribeRoundController, {
       return;
     }
 
+    const confirmation = messageContentUpdateResponseSchema.safeParse(response);
+    if (!confirmation.success || confirmation.data.messageId !== messageId) {
+      clearPersistingMessageImages(controller, persistingImageAssetIds);
+      clearPersistingMessageFiles(controller, persistingFileAssetIds);
+      toast.error(TRIBE_ROUND_COPY.messageEditError);
+      return;
+    }
+
     settleEditedMessage(controller, {
       messageId,
       persistingFileAssetIds,
       persistingImageAssetIds,
-      response,
-      submitted: { content, title },
+      response: confirmation.data,
     });
   } catch (error) {
     cleanupPersistingMessageImages(controller, persistingImageAssetIds, actionTribeSlug);
@@ -598,7 +599,7 @@ export const handleCreateMessage = async (controller: TribeRoundController, even
   const clientRequestId = resolveCreateMessageClientRequestId(controller, createMessagePayload);
 
   const submitCreateMessage = () =>
-    submitJsonRequest<CreateMessageResponse>(
+    submitJsonRequest<unknown>(
       TRIBE_ROUND_ENDPOINT.message(actionTribeSlug),
       { ...createMessagePayload, clientRequestId }
     );
@@ -607,7 +608,7 @@ export const handleCreateMessage = async (controller: TribeRoundController, even
     // A network failure leaves the outcome unknown: before rolling back (which also cleans transient attachments and
     // changes the draft), reconcile it once by sending the same publication with the same key. The server either
     // replays the stored one or creates it for the first time, so this retry can never duplicate it.
-    const response = await submitCreateMessage().catch((error: unknown) => {
+    const payload = await submitCreateMessage().catch((error: unknown) => {
       if (error instanceof TypeError && isCurrentAction(controller, actionToken, actionTribeSlug)) {
         return submitCreateMessage();
       }
@@ -619,6 +620,12 @@ export const handleCreateMessage = async (controller: TribeRoundController, even
       return;
     }
 
+    const confirmation = messageCreationResponseSchema.safeParse(payload);
+    if (!confirmation.success) {
+      throw new Error(TRIBE_ROUND_COPY.submitMessageError, { cause: confirmation.error });
+    }
+
+    const response = confirmation.data;
     if (response.replayed) {
       // The earlier attempt was stored: keep the optimistic copy until the current page reloads in place with the stored
       // message, so the feed never flashes an empty state and a draft started meanwhile is not lost to a remount. The
@@ -630,10 +637,6 @@ export const handleCreateMessage = async (controller: TribeRoundController, even
       toast.success(response.message ?? TRIBE_ROUND_COPY.submitMessageReplayed);
       await controller.roundNavigation.reloadCurrentPage();
       return;
-    }
-
-    if (!response.tribeMessage) {
-      throw new Error(TRIBE_ROUND_COPY.submitMessageError);
     }
 
     settleCreatedMessage(controller, attempt, response.tribeMessage);
