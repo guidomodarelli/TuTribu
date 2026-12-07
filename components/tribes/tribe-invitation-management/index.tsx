@@ -13,6 +13,12 @@ import {
 import { AnimatePresence } from "motion/react";
 import { toast, Badge, Button, Dialog, DialogContent, DropdownMenu, Input, Select, type SelectOption, AnimatedCount, AnimatedListItem, PresenceSwap, SplitButton, copyTextToClipboard, cn, type SplitButtonAction  } from "@golfo/ui";
 
+import { isTRPCClientError } from "@trpc/client";
+
+import { browserTrpc } from "@/lib/trpc/browser-client";
+import { tribeInvitationCreationResponseSchema } from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
+import type { TribeInvitationSubscriptionAssociation } from "@/src/modules/tribes/domain/value-objects/tribe-invitation-subscription-association";
+import type { AppRouter } from "@/app/api/trpc/router";
 import { HTTP_STATUS } from "@/app/api/route-http-status";
 import { BUENOS_AIRES_TIME_ZONE } from "@/src/constants/date-time";
 import {
@@ -131,7 +137,6 @@ const INVITATION_MANAGEMENT_REQUEST = {
   menuAlign: "end",
   secondaryVariant: "secondary",
   patchMethod: "PATCH",
-  postMethod: "POST",
   submitType: "submit",
   timeStyle: "short",
 } as const;
@@ -268,6 +273,7 @@ const INVITATION_REGION_PRESENCE_KEY = {
 /** Error whose message is safe to show: it comes from the invitations API or a Spanish fallback. */
 class InvitationRequestError extends Error {
   override name = "InvitationRequestError";
+  readonly code = "invitation_request_failed";
   readonly status: number | undefined;
 
   constructor(message: string, options?: ErrorOptions & { status?: number }) {
@@ -605,7 +611,7 @@ function buildPriceOptionLabel(price: AvailablePriceOption): string {
 
 function serializeSelectorValueToAssociation(
   selectorValue: string
-): { type: string; priceId?: string } | null {
+): TribeInvitationSubscriptionAssociation | null {
   if (selectorValue === PLAN_SELECTOR_VALUE.current) {
     return { type: TRIBE_INVITATION_SUBSCRIPTION_ASSOCIATION_TYPE.current };
   }
@@ -968,6 +974,21 @@ async function notifyInvitationCreated(
   });
 }
 
+/** Calls the typed create procedure and rejects a malformed confirmation before updating the list. */
+async function createInvitationRequest(
+  input: Parameters<typeof browserTrpc.invitations.create.mutate>[0]
+) {
+  try {
+    const body = await browserTrpc.invitations.create.mutate(input);
+    return tribeInvitationCreationResponseSchema.parse(body);
+  } catch (error) {
+    if (isTRPCClientError<AppRouter>(error) && error.data) {
+      throw new InvitationRequestError(error.message, { cause: error, status: error.data.httpStatus });
+    }
+    throw new InvitationRequestError(INVITATION_MANAGEMENT_COPY.fallbackCreateError, { cause: error });
+  }
+}
+
 /**
  * State and submission of the create dialog. A created link is copied right
  * away when the browser still allows it.
@@ -992,22 +1013,14 @@ function useCreateInvitationDialog({
       ReturnType<typeof serializeSelectorValueToAssociation>
     >
   ) => {
-    const response = await submitInvitationRequest(
-      buildInvitationsEndpoint(tribeSlug),
-      INVITATION_MANAGEMENT_REQUEST.postMethod,
-      INVITATION_MANAGEMENT_COPY.fallbackCreateError,
-      {
-        ...normalizeReferralMetadataForm(referralMetadata),
-        subscriptionAssociation,
-      }
+    const response = await createInvitationRequest({
+      ...normalizeReferralMetadataForm(referralMetadata),
+      subscriptionAssociation,
+      tribeSlug,
+    });
+    setInvitationItems((currentItems) =>
+      prependInvitation(currentItems, response.invitation)
     );
-    const createdInvitation = response.invitation;
-
-    if (createdInvitation) {
-      setInvitationItems((currentItems) =>
-        prependInvitation(currentItems, createdInvitation)
-      );
-    }
 
     await notifyInvitationCreated(response, showCopyFeedback);
     setIsOpen(false);

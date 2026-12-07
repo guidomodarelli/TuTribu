@@ -1,4 +1,5 @@
-import { TRIBE_INVITATION_STATUS } from "@/src/modules/tribes/constants/tribe-invitations";
+import { tribeInvitationCreationResponseSchema } from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
+import { TRIBE_INVITATION_CREATION_COPY, TRIBE_INVITATION_STATUS } from "@/src/modules/tribes/constants/tribe-invitations";
 import { resolvePublicAppBaseUrl } from "@/src/modules/shared/infrastructure/backend/public-app-base-url";
 import {
   createRouteJsonResponse,
@@ -17,16 +18,16 @@ const INVITATION_ROUTE_LOG = {
 } as const;
 
 const INVITATION_ROUTE_RESPONSE = {
-  createdMessage: "Link de invitación creado.",
-  forbiddenMessage: "No tenés permisos para gestionar invitaciones.",
+  createdMessage: TRIBE_INVITATION_CREATION_COPY.created,
+  forbiddenMessage: TRIBE_INVITATION_CREATION_COPY.forbidden,
   invalidAssociationMessage: "Elegí un plan válido en «Plan asociado».",
   invalidInputMessage: "No pudimos validar la invitación. Revisá los datos e intentá de nuevo.",
   invalidReferralMetadataMessage: "Revisá el canal, la campaña o el referente. Podés dejar esos datos vacíos.",
-  planUnavailableMessage: "Este plan ya no está disponible para invitaciones. Elegí otro plan asociado.",
-  notFoundMessage: "No pudimos encontrar la tribu.",
+  planUnavailableMessage: TRIBE_INVITATION_CREATION_COPY.planUnavailable,
+  notFoundMessage: TRIBE_INVITATION_CREATION_COPY.notFound,
   setupRequiredMessage:
     "Las invitaciones todavía no están configuradas. Aplicá la migración de base de datos y volvé a intentar.",
-  unauthorizedMessage: "Iniciá sesión para gestionar invitaciones.",
+  unauthorizedMessage: TRIBE_INVITATION_CREATION_COPY.unauthorized,
   unexpectedCreateMessage: "No pudimos crear la invitación. Intentá de nuevo.",
   unexpectedListMessage: "No pudimos cargar las invitaciones. Intentá de nuevo.",
 } as const;
@@ -87,11 +88,11 @@ function createPostResultResponse(result: CreateTribeInvitationResult): Response
   switch (result.status) {
     case TRIBE_INVITATION_STATUS.created:
       return createRouteJsonResponse(
-        {
+        tribeInvitationCreationResponseSchema.parse({
           invitation: result.invitation,
           invitationUrl: result.invitationUrl,
           message: INVITATION_ROUTE_RESPONSE.createdMessage,
-        },
+        }),
         HTTP_STATUS.created
       );
     case TRIBE_INVITATION_STATUS.invalid:

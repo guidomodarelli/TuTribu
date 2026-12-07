@@ -47,8 +47,8 @@ describe("TribeInvitationManagement", () => {
     const invitationUrl =
       "https://tutribu.example.com/matematica-pro/invitar/token";
 
-    (global.fetch as Mock).mockResolvedValueOnce({
-      json: async () => ({
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({
+      result: { data: {
         invitation: {
           ...baseInvitation,
           invitationUrl,
@@ -56,9 +56,8 @@ describe("TribeInvitationManagement", () => {
         },
         invitationUrl,
         message: "Link de invitación creado.",
-      }),
-      ok: true,
-    });
+      } },
+    }));
 
     render(
       <TribeInvitationManagement
@@ -96,13 +95,14 @@ describe("TribeInvitationManagement", () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        "/api/tribes/matematica-pro/invitations",
+        "/api/trpc/invitations.create",
         expect.objectContaining({
           body: JSON.stringify({
             campaignName: null,
             channel: null,
             referrerHandle: null,
             subscriptionAssociation: { type: "current" },
+            tribeSlug: "matematica-pro",
           }),
           method: "POST",
         })
@@ -333,11 +333,9 @@ describe("TribeInvitationManagement", () => {
   it("shows a plan rejection beside the selector and clears it when the plan changes", async () => {
     const user = userEvent.setup();
     const message = "Este plan ya no está disponible para invitaciones. Elegí otro plan asociado.";
-    (global.fetch as Mock).mockResolvedValueOnce({
-      json: async () => ({ message }),
-      ok: false,
-      status: 409,
-    });
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({
+      error: { code: -32009, message, data: { code: "CONFLICT", httpStatus: 409 } },
+    }, { status: 409 }));
     render(
       <TribeInvitationManagement availablePrices={[]} canManagePrices invitations={[]} tribeSlug="matematica-pro" />
     );
@@ -610,14 +608,13 @@ describe("TribeInvitationManagement", () => {
         }),
       },
     });
-    (global.fetch as Mock).mockResolvedValueOnce({
-      json: async () => ({
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({
+      result: { data: {
         invitation: { ...baseInvitation, id: "invitation-2", invitationUrl },
         invitationUrl,
         message: "Link de invitación creado.",
-      }),
-      ok: true,
-    });
+      } },
+    }));
 
     render(
       <TribeInvitationManagement

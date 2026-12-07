@@ -5,6 +5,11 @@ import { notificationInboxSchema, notificationMarkReadResponseSchema, notificati
 import { NOTIFICATION_MUTATION_STATUS } from "@/src/modules/notifications/constants/notifications";
 import { notificationRouteParamsSchema } from "@/src/modules/notifications/infrastructure/api/notification-request-schemas";
 import { NOTIFICATION_ROUTE_RESPONSE } from "@/src/modules/notifications/infrastructure/api/notification-route-http";
+import type { TribeInvitationCreationResult } from "@/src/modules/tribes/application/results/tribe-invitation-result";
+import { TRIBE_INVITATION_CREATION_COPY, TRIBE_INVITATION_STATUS } from "@/src/modules/tribes/constants/tribe-invitations";
+import { createTribeInvitationInputSchema } from "@/src/modules/tribes/infrastructure/api/schemas/tribe-invitation-request-schema";
+import { tribeInvitationCreationResponseSchema } from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
+import { resolvePublicAppBaseUrl } from "@/src/modules/shared/infrastructure/backend/public-app-base-url";
 import type { createRequestModules } from "@/src/modules/setup";
 
 type RequestModules = Awaited<ReturnType<typeof createRequestModules>>;
@@ -12,6 +17,7 @@ type RequestModules = Awaited<ReturnType<typeof createRequestModules>>;
 export type TrpcRequestContext = {
   authenticated: boolean;
   originAllowed: boolean;
+  tribes: Pick<RequestModules["tribes"]["useCases"], "createTribeInvitation">;
   notifications: Pick<RequestModules["notifications"]["useCases"], "getNotificationInbox" | "getUnreadNotificationCount" | "markAllNotificationsRead" | "markNotificationRead">;
 };
 
@@ -24,11 +30,49 @@ const TRPC_RESPONSE_MESSAGE: Partial<Record<TRPCError["code"], string>> = {
   UNAUTHORIZED: NOTIFICATION_ROUTE_RESPONSE.unauthorizedMessage,
 } as const;
 
+const INVITATION_PROCEDURE = "invitations.create";
+const INVITATION_RPC_MESSAGE: Partial<Record<TRPCError["code"], string>> = {
+  BAD_REQUEST: "Revisá el plan asociado y los datos opcionales de la invitación.",
+  CONFLICT: TRIBE_INVITATION_CREATION_COPY.planUnavailable,
+  FORBIDDEN: TRIBE_INVITATION_CREATION_COPY.forbidden,
+  NOT_FOUND: TRIBE_INVITATION_CREATION_COPY.notFound,
+  UNAUTHORIZED: TRIBE_INVITATION_CREATION_COPY.unauthorized,
+};
+
+type InvitationCreationFailureCode = Exclude<
+  TribeInvitationCreationResult,
+  { status: typeof TRIBE_INVITATION_STATUS.created }
+>["status"];
+
+/** Retains the unsuccessful invitation outcome for server-side diagnostics. */
+class InvitationCreationError extends Error {
+  override name = "InvitationCreationError";
+
+  constructor(readonly code: InvitationCreationFailureCode) {
+    super("Tribe invitation creation was rejected");
+  }
+}
+
+const INVITATION_ERROR_CODE: Partial<Record<
+  InvitationCreationFailureCode,
+  TRPCError["code"]
+>> = {
+  [TRIBE_INVITATION_STATUS.forbidden]: "FORBIDDEN",
+  [TRIBE_INVITATION_STATUS.invalid]: "BAD_REQUEST",
+  [TRIBE_INVITATION_STATUS.invalidAssociation]: "BAD_REQUEST",
+  [TRIBE_INVITATION_STATUS.invalidReferralMetadata]: "BAD_REQUEST",
+  [TRIBE_INVITATION_STATUS.notFound]: "NOT_FOUND",
+  [TRIBE_INVITATION_STATUS.planUnavailable]: "CONFLICT",
+};
+
 const trpc = initTRPC.context<TrpcRequestContext>().create({
   errorFormatter({ error, path, shape }) {
+    const scopeMessage = path === INVITATION_PROCEDURE
+      ? INVITATION_RPC_MESSAGE[error.code]
+      : undefined;
     const message = error.code === "NOT_FOUND" && path === "notifications.markRead"
       ? NOTIFICATION_ROUTE_RESPONSE.notificationNotFoundMessage
-      : TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
+      : scopeMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
 
     return {
       code: shape.code,
@@ -50,6 +94,30 @@ const memberMutation = memberProcedure.use(({ ctx, next }) => {
 
 /** Procedures used by the signed-in browser UI. */
 export const appRouter = trpc.router({
+  invitations: trpc.router({
+    create: memberMutation
+      .input(createTribeInvitationInputSchema)
+      .output(tribeInvitationCreationResponseSchema)
+      .mutation(async ({ ctx, input }) => {
+        const result = await ctx.tribes.createTribeInvitation({
+          ...input,
+          baseUrl: resolvePublicAppBaseUrl(),
+        });
+
+        if (result.status !== TRIBE_INVITATION_STATUS.created) {
+          throw new TRPCError({
+            code: INVITATION_ERROR_CODE[result.status] ?? "INTERNAL_SERVER_ERROR",
+            cause: new InvitationCreationError(result.status),
+          });
+        }
+
+        return {
+          invitation: result.invitation,
+          invitationUrl: result.invitationUrl,
+          message: TRIBE_INVITATION_CREATION_COPY.created,
+        };
+      }),
+  }),
   notifications: trpc.router({
     inbox: memberProcedure
       .input(z.undefined())

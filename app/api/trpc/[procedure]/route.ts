@@ -34,6 +34,7 @@ function handleTrpcRequest(request: Request) {
       return {
         authenticated: Boolean(member),
         originAllowed: hasAllowedRequestOrigin(request),
+        tribes: modules.tribes.useCases,
         notifications: modules.notifications.useCases,
       };
     },

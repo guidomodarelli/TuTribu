@@ -92,6 +92,9 @@ function buildInvitationContext() {
 describe("Tribe invitation routes", () => {
   const previousBetterAuthUrl = process.env.BETTER_AUTH_URL;
   const invitation = {
+    campaignName: null,
+    channel: null,
+    referrerHandle: null,
     createdAt: "2026-04-26T07:00:00.000Z",
     createdByName: "Grace Hopper",
     id: "invitation-1",
