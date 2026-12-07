@@ -208,7 +208,6 @@ describe("invitation creation RPC", () => {
   });
 });
 
-describe("channel management RPC", () => {
 describe("invitation revocation RPC", () => {
   const input = { tribeSlug: "matematica-pro", invitationId: "a0bdfe72-aa58-4b15-af01-050990f69223" };
 
@@ -234,5 +233,47 @@ describe("invitation revocation RPC", () => {
       data: { code: "NOT_FOUND", httpStatus: 404 },
       message: "No pudimos encontrar la invitación.",
     });
+  });
+});
+
+describe("channel management RPC", () => {
+  const tribeSlug = "matematica-pro";
+  const input = { tribeSlug, name: "Novedades", emoji: "⭐" };
+
+  it("asks visitors to sign in to manage channels", async () => {
+    const { client } = setupRpc({ authenticated: false });
+
+    await expect(client.channels.create.mutate(input)).rejects.toMatchObject({
+      data: { code: "UNAUTHORIZED", httpStatus: 401 },
+      message: "Iniciá sesión para gestionar canales.",
+    });
+  });
+
+  it("passes validated channel fields and revalidates the list only after a successful write", async () => {
+    const createTribeChannel = vi.fn<TrpcRequestContext["channels"]["createTribeChannel"]>(async () => ({
+      status: "created",
+      channel: { accessScope: "tribemates", emoji: input.emoji, id: NOTIFICATION_ID, name: input.name, slug: "novedades", sortOrder: 20 },
+    }));
+    const revalidateChannels = vi.fn();
+    const { client } = setupRpc({
+      channels: {
+        createTribeChannel,
+        updateTribeChannel: async () => ({ status: "forbidden" }),
+        deleteTribeChannel: async () => ({ status: "last_channel" }),
+      },
+      revalidateChannels,
+    });
+
+    await expect(client.channels.create.mutate(input)).resolves.toMatchObject({
+      status: "created",
+      channel: { id: NOTIFICATION_ID },
+    });
+    expect(createTribeChannel).toHaveBeenCalledExactlyOnceWith(input);
+
+    await expect(client.channels.remove.mutate({ tribeSlug, channelId: NOTIFICATION_ID })).resolves.toEqual({
+      status: "last_channel",
+      message: "La tribu necesita al menos un canal.",
+    });
+    expect(revalidateChannels).toHaveBeenCalledExactlyOnceWith(tribeSlug);
   });
 });
