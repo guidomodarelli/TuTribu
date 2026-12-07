@@ -2307,6 +2307,33 @@ describe("TribeRound", () => {
     );
   });
 
+  it("retains a Campfire attachment when the upload reservation has a non-HTTPS destination", async () => {
+    const user = userEvent.setup();
+    const uploadUrl = "http://uploads.example.test/file-asset-1";
+    (global.fetch as Mock).mockResolvedValueOnce(new Response(JSON.stringify({
+      assetId: "file-asset-1",
+      uploadHeaders: {},
+      uploadUrl,
+    }), { status: 201 }));
+    render(
+      <TribeRound
+        authenticatedMember={authenticatedMember}
+        tribeSlug="matematica-pro"
+        round={round}
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Compartí algo en la ronda" }));
+    await user.upload(
+      screen.getByLabelText("Adjuntar archivo"),
+      new File(["doc"], "guia.pdf", { type: "application/pdf" })
+    );
+
+    expect(await screen.findByText("No pudimos subir el archivo.")).toBeInTheDocument();
+    expect(screen.getByText("guia.pdf")).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalledWith(uploadUrl, expect.anything());
+  });
+
   it("blocks submission while a file attachment is still uploading", async () => {
     const user = userEvent.setup();
     const directUploadResponse = createDeferredResponse();

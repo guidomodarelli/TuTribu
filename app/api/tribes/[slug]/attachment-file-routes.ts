@@ -1,3 +1,4 @@
+import { fileUploadReservationSchema } from "@/src/modules/shared/application/results/attachment-upload-reservation-schemas";
 /**
  * Route handlers shared by the lesson and message attachments: direct-upload
  * reservation, authorized download redirect and deletion. Each route brings
@@ -172,11 +173,11 @@ function createUploadResultResponse(
 ): Response {
   if (result.status === ATTACHMENT_STATUS.created) {
     return createRouteJsonResponse(
-      {
+      fileUploadReservationSchema.parse({
         assetId: result.assetId,
         uploadHeaders: result.uploadHeaders,
         uploadUrl: result.uploadUrl,
-      },
+      }),
       HTTP_STATUS.created
     );
   }

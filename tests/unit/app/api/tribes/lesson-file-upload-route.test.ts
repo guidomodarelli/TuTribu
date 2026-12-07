@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { vi, describe, it, expect, beforeEach, type Mock } from "vitest";
 import { POST } from "@/app/api/tribes/[slug]/courses/lessons/files/uploads/route";
 import { COURSE_MUTATION_STATUS } from "@/src/modules/courses/constants/courses";
@@ -110,6 +111,22 @@ describe("Lesson file upload reservation route", () => {
 
     expect(response.status).toBe(400);
     expect(createLessonFileUpload).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed reservation when storage does not return an HTTPS upload URL", async () => {
+    createLessonFileUpload.mockResolvedValueOnce({
+      assetId: "asset-1",
+      status: COURSE_MUTATION_STATUS.created,
+      uploadHeaders: {},
+      uploadUrl: "http://uploads.example.test/lesson",
+    });
+
+    const response = await POST(buildJsonRequest(VALID_DECLARATION), buildRouteContext());
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      message: "No pudimos preparar la subida. Intentá de nuevo.",
+    });
   });
 
   it("forwards a safe integer fileSizeBytes to the use case", async () => {

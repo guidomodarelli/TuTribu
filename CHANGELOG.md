@@ -16,6 +16,8 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 - Al gestionar cursos, módulos o lecciones, TuTribu conserva el formulario o restaura el contenido si el servidor no confirma el guardado o la eliminación.
 - Si se pierde la respuesta al fijar o desfijar un mensaje en Fogón, TuTribu reintenta el estado elegido sin invertirlo.
+- Al adjuntar documentos en Fogón o Cursos e imágenes en Fogón, TuTribu conserva el adjunto para reintentar si la subida no se pudo preparar.
+- Al verificar precios o suscriptores de Mercado Pago, TuTribu conserva los datos anteriores y muestra un error si la respuesta está incompleta.
 
 - En Fogón, una carga incompleta de reacciones o respuestas muestra un error. Si una respuesta recién publicada aparece durante la recarga, el hilo la muestra una sola vez.
 - Al iniciar o reintentar un pago de membresía, TuTribu verifica el enlace de destino y muestra un error si no puede abrir el pago.

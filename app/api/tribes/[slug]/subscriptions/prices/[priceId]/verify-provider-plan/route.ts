@@ -4,6 +4,7 @@
  * @module tribe-subscription-provider-plan-verification-route
  */
 
+import { providerPlanVerificationResponseSchema } from "@/src/modules/subscriptions/application/results/provider-verification-public-dto-schemas";
 import { TRIBE_SUBSCRIPTION_PRICE_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import {
   createRouteJsonResponse,
@@ -37,7 +38,7 @@ type VerifyTribeSubscriptionProviderPlanResult = Awaited<
 function createPostResultResponse(result: VerifyTribeSubscriptionProviderPlanResult): Response {
   if (result.status === TRIBE_SUBSCRIPTION_PRICE_STATUS.verified) {
     return createRouteJsonResponse(
-      {
+      providerPlanVerificationResponseSchema.parse({
         ...(typeof result.freeJoinIsCurrent === "boolean"
           ? { freeJoinIsCurrent: result.freeJoinIsCurrent }
           : {}),
@@ -46,7 +47,7 @@ function createPostResultResponse(result: VerifyTribeSubscriptionProviderPlanRes
             ? PROVIDER_PLAN_VERIFICATION_ROUTE_RESPONSE.canceledMessage
             : PROVIDER_PLAN_VERIFICATION_ROUTE_RESPONSE.successMessage,
         price: result.price,
-      },
+      }),
       HTTP_STATUS.ok
     );
   }

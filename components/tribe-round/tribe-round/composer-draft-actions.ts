@@ -1,6 +1,10 @@
 /**
  * @file Composer draft handlers: reset, validation, payloads, and image, file, and video drafts.
  */
+import {
+  fileUploadReservationSchema,
+  messageImageUploadReservationSchema,
+} from "@/src/modules/shared/application/results/attachment-upload-reservation-schemas";
 import type { ChangeEvent } from "react";
 import { toast } from "@golfo/ui";
 import { ATTACHMENT_FILE, isAllowedAttachmentMimeType } from "@/src/constants/attachment-files";
@@ -20,8 +24,6 @@ import {
   includesAnyError,
   MESSAGE_COMPOSER_FIELD_ANCHOR_KEY,
   MESSAGE_COMPOSER_POLL_ERROR_COPIES,
-  type MessageFileUploadResponse,
-  type MessageImageUploadResponse,
   type ResetMessageComposerOptions,
   revokeComposerImageDraftPreviewUrl,
   revokeMessageImageDraftPreviewUrls,
@@ -424,15 +426,17 @@ const uploadMessageImage = async (controller: TribeRoundController, file: File, 
   let createdAssetId: string | null = null;
 
   try {
-    const upload = await submitJsonRequest<MessageImageUploadResponse>(
+    const payload = await submitJsonRequest<unknown>(
       TRIBE_ROUND_ENDPOINT.messageImageUploads(controller.tribeSlug),
       {}
     );
 
-    if (!upload.assetId || !upload.uploadUrl) {
+    const reservation = messageImageUploadReservationSchema.safeParse(payload);
+    if (!reservation.success) {
       throw new Error(TRIBE_ROUND_COPY.imageUploadError);
     }
 
+    const upload = reservation.data;
     createdAssetId = upload.assetId;
 
     if (releaseDiscardedMessageImage(controller, localId, upload.assetId)) {
@@ -589,7 +593,7 @@ const uploadMessageFile = async (controller: TribeRoundController, file: File, l
   let createdAssetId: string | null = null;
 
   try {
-    const upload = await submitJsonRequest<MessageFileUploadResponse>(
+    const payload = await submitJsonRequest<unknown>(
       TRIBE_ROUND_ENDPOINT.messageFileUploads(controller.tribeSlug),
       {
         fileName: file.name,
@@ -598,10 +602,12 @@ const uploadMessageFile = async (controller: TribeRoundController, file: File, l
       }
     );
 
-    if (!upload.assetId || !upload.uploadUrl) {
+    const reservation = fileUploadReservationSchema.safeParse(payload);
+    if (!reservation.success) {
       throw new Error(TRIBE_ROUND_COPY.fileUploadError);
     }
 
+    const upload = reservation.data;
     createdAssetId = upload.assetId;
 
     if (abandonDiscardedMessageFileUpload(controller, localId, upload.assetId)) {
