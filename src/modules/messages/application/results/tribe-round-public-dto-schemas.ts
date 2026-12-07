@@ -150,3 +150,20 @@ export const tribeRoundMessageResponseSchema = z.object({
 });
 
 export type TribeRoundPageResponse = z.infer<typeof tribeRoundPageResponseSchema>;
+
+/** Distinguishes a valid empty reply list from an incomplete response. */
+export const tribeMessageRepliesResponseSchema = z.object({
+  replies: z.array(tribeRoundReplySchema),
+});
+
+/** Confirms the saved reply before the optimistic row becomes permanent. */
+export const tribeMessageReplyCreationResponseSchema = z.object({
+  message: z.string().optional(),
+  reply: tribeRoundReplySchema,
+});
+
+/** Validates the preview and total of the members who liked the message. */
+export const tribeMessageLikersResponseSchema = z.object({
+  likers: z.array(tribeRoundAuthorSchema),
+  totalCount: countSchema,
+}).refine(({ likers, totalCount }) => totalCount >= likers.length);

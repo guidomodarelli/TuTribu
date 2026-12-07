@@ -16,6 +16,7 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 - Al gestionar cursos, módulos o lecciones, TuTribu conserva el formulario o restaura el contenido si el servidor no confirma el guardado o la eliminación.
 
+- En Fogón, una carga incompleta de reacciones o respuestas muestra un error. Si una respuesta recién publicada aparece durante la recarga, el hilo la muestra una sola vez.
 - Al iniciar o reintentar un pago de membresía, TuTribu verifica el enlace de destino y muestra un error si no puede abrir el pago.
 - En Cursos, el progreso vuelve al estado anterior si TuTribu no puede confirmar que se marcó o desmarcó la lección.
 - En Precios, el alta, la edición y la eliminación esperan una confirmación. Cuando el primer precio de membresía queda como actual, la pantalla actualiza la opción gratuita.

@@ -1,3 +1,7 @@
+import {
+  tribeMessageRepliesResponseSchema,
+  tribeMessageReplyCreationResponseSchema,
+} from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
 import { MESSAGE_MUTATION_STATUS } from "@/src/modules/messages/constants/message-round";
 import { revalidateTribeRoundCache } from "@/src/modules/messages/infrastructure/cache/tribe-round-cache-revalidation";
 import { isUuidRouteParam } from "@/src/modules/messages/infrastructure/http/message-route-params";
@@ -80,7 +84,10 @@ export async function GET(
 
       switch (result.status) {
         case LIST_MESSAGE_REPLIES_STATUS.found:
-          return createRouteJsonResponse({ replies: result.replies }, HTTP_STATUS.ok);
+          return createRouteJsonResponse(
+            tribeMessageRepliesResponseSchema.parse({ replies: result.replies }),
+            HTTP_STATUS.ok
+          );
         case MESSAGE_MUTATION_STATUS.notFound:
           return createRouteJsonResponse(
             { message: CREATE_REPLY_ROUTE_RESPONSE.notFoundMessage },
@@ -107,10 +114,10 @@ function createPostResultResponse(result: CreateMessageReplyResult, slug: string
       revalidateTribeRoundCache(slug);
 
       return createRouteJsonResponse(
-        {
+        tribeMessageReplyCreationResponseSchema.parse({
           reply: result.reply,
           message: CREATE_REPLY_ROUTE_RESPONSE.successMessage,
-        },
+        }),
         HTTP_STATUS.created
       );
     case MESSAGE_MUTATION_STATUS.invalidContent:
