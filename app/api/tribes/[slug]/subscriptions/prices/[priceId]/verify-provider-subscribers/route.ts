@@ -4,6 +4,7 @@
  * @module tribe-subscription-provider-subscribers-verification-route
  */
 
+import { providerSubscribersVerificationResponseSchema } from "@/src/modules/subscriptions/application/results/provider-verification-public-dto-schemas";
 import {
   TRIBE_PROVIDER_SUBSCRIBER_RECONCILIATION_SOURCE,
   TRIBE_SUBSCRIPTION_PRICE_STATUS,
@@ -43,14 +44,14 @@ type ReconcileTribeSubscriptionProviderSubscribersResult = Awaited<
 function createPostResultResponse(result: ReconcileTribeSubscriptionProviderSubscribersResult): Response {
   if (result.status === TRIBE_SUBSCRIPTION_PRICE_STATUS.verified) {
     return createRouteJsonResponse(
-      {
+      providerSubscribersVerificationResponseSchema.parse({
         message:
           PROVIDER_SUBSCRIBERS_VERIFICATION_ROUTE_RESPONSE.successMessage,
         price: result.price,
         providerActiveSubscribersCount:
           result.providerActiveSubscribersCount,
         verifiedCount: result.verifiedCount,
-      },
+      }),
       HTTP_STATUS.ok
     );
   }

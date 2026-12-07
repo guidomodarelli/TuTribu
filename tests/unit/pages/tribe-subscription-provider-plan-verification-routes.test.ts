@@ -80,6 +80,7 @@ describe("tribe subscription provider plan verification routes", () => {
     isCurrent: true,
     name: "Plan mensual",
     status: "active" as const,
+    trial: null,
   };
 
   beforeEach(() => {

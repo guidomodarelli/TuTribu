@@ -4,6 +4,7 @@
  * @module tribe-subscriber-diagnostics-reconciliation-route
  */
 
+import { subscriberDiagnosticsReconciliationResponseSchema } from "@/src/modules/subscriptions/application/results/provider-verification-public-dto-schemas";
 import { TRIBE_SUBSCRIPTION_PRICE_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import {
   createRouteJsonResponse,
@@ -38,13 +39,13 @@ type ReconcileTribeSubscriberDiagnosticsResult = Awaited<
 function createPostResultResponse(result: ReconcileTribeSubscriberDiagnosticsResult): Response {
   if (result.status === TRIBE_SUBSCRIPTION_PRICE_STATUS.verified) {
     return createRouteJsonResponse(
-      {
+      subscriberDiagnosticsReconciliationResponseSchema.parse({
         diagnostics: result.diagnostics,
         message:
           SUBSCRIBER_DIAGNOSTICS_RECONCILIATION_ROUTE_RESPONSE
             .successMessage,
         verifiedCount: result.verifiedCount,
-      },
+      }),
       HTTP_STATUS.ok
     );
   }
