@@ -14,6 +14,8 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 ### Fixed
 
+- Si se cancela o falla la autorización de Mercado Pago, Precios muestra qué pasó y permite volver a intentar la conexión.
+
 - El catálogo de cursos muestra las acciones de gestión según tu permiso actual.
 - Al guardar Historia o Bienvenida, TuTribu muestra una indicación para comprobar los cambios si falta una confirmación válida.
 - La gestión de academia espera una confirmación válida al revocar una bonificación.

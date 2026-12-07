@@ -251,6 +251,19 @@ describe("TribePricesPage", () => {
     expect(screen.getByText("conectado")).toBeInTheDocument();
   });
 
+  it("shows authorization cancellation and waits for a manual retry", async () => {
+    render(await TribePricesPage({
+      ...buildPageProps(),
+      searchParams: Promise.resolve({
+        status: "oauth_authorization_declined",
+        statusOrigin: "mercado_pago_oauth",
+      }),
+    }));
+
+    expect(screen.getByText("La autorización de Mercado Pago se canceló. Podés volver a conectar la cuenta cuando quieras.")).toBeInTheDocument();
+    expect(screen.getByText("no-auto-conecta")).toBeInTheDocument();
+  });
+
   it("does not render stale connected status when Mercado Pago requires reconnection", async () => {
     listTribeSubscriptionPrices.mockResolvedValue({
       prices: [],
