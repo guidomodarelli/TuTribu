@@ -78,6 +78,6 @@ code{font-family:'DM Mono',monospace;background:#f0ede6;padding:1px 5px;border-r
   </table>
 </div>
 
-<p>Las operaciones de creación y edición de canales validan el canal guardado con el mismo esquema público del Fogón. El cliente comprueba la confirmación del servidor antes de cambiar el listado o confirmar un borrado, y bloquea la eliminación si solo queda un canal.</p>
+<p>Las operaciones de creación y edición de canales validan el canal guardado con el mismo esquema público del Fogón. El editor usa los procedimientos internos `channels.create`, `channels.update` y `channels.remove` de tRPC. Las rutas HTTP anteriores se mantienen para clientes existentes. El cliente comprueba la confirmación del servidor antes de cambiar el listado o confirmar un borrado, y bloquea la eliminación si solo queda un canal.</p>
 </body>
 </html>

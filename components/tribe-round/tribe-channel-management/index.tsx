@@ -5,8 +5,12 @@ import { PlusIcon, Trash2Icon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { toast, Button, Dialog, DialogContent, Input, Select, AnimatedCount, AnimatedListItem, PresenceSwap } from "@golfo/ui";
 
-import { ChannelRequestError, submitChannelRequest } from "@/lib/messages/tribe-channel-api-client";
-import { channelMessageResponseSchema, channelSaveResponseSchema } from "@/src/modules/messages/application/results/tribe-channel-public-dto-schemas";
+import {
+  ChannelRequestError,
+  createTribeChannelRequest,
+  deleteTribeChannelRequest,
+  updateTribeChannelRequest,
+} from "@/lib/messages/tribe-channel-api-client";
 import { ChannelEmojiPicker } from "@/components/tribe-round/channel-emoji-picker";
 import type { TribeChannelResult } from "@/src/modules/messages/application/results/tribe-round-result";
 import { TRIBE_CHANNEL_NAME } from "@/src/modules/messages/constants/message-round";
@@ -48,35 +52,13 @@ const CHANNEL_MANAGEMENT_COPY = {
   unsavedChanges: "Cambios sin guardar",
 } as const;
 
-const CHANNEL_MANAGEMENT_ROUTE = {
-  apiTribes: "/api/tribes/",
-  channelsSegment: "/channels",
-  segmentSeparator: "/",
-} as const;
-
-const CHANNEL_MANAGEMENT_ENDPOINT = {
-  channels: (tribeSlug: string) =>
-    CHANNEL_MANAGEMENT_ROUTE.apiTribes +
-    tribeSlug +
-    CHANNEL_MANAGEMENT_ROUTE.channelsSegment,
-  channel: (tribeSlug: string, channelId: string) =>
-    CHANNEL_MANAGEMENT_ROUTE.apiTribes +
-    tribeSlug +
-    CHANNEL_MANAGEMENT_ROUTE.channelsSegment +
-    CHANNEL_MANAGEMENT_ROUTE.segmentSeparator +
-    channelId,
-} as const;
-
 const CHANNEL_MANAGEMENT_FORM = {
   buttonType: "button",
-  deleteMethod: "DELETE",
   dangerVariant: "danger",
   ghostVariant: "ghost",
   groupRole: "group",
   iconSize: "sm",
-  messageMethod: "POST",
   secondaryVariant: "secondary",
-  patchMethod: "PATCH",
   submitType: "submit",
 } as const;
 
@@ -276,16 +258,13 @@ function useChannelList(
 
   const handleUpdateChannel = (channel: TribeChannelResult) =>
     runChannelRequest(channel.id, CHANNEL_MANAGEMENT_COPY.fallbackUpdateError, async () => {
-      const response = await submitChannelRequest(
-        CHANNEL_MANAGEMENT_ENDPOINT.channel(tribeSlug, channel.id),
-        CHANNEL_MANAGEMENT_FORM.patchMethod,
-        channelSaveResponseSchema,
-        {
-          emoji: channel.emoji,
-          name: channel.name,
-          sortOrder: channel.sortOrder,
-        }
-      );
+      const response = await updateTribeChannelRequest({
+        tribeSlug,
+        channelId: channel.id,
+        emoji: channel.emoji,
+        name: channel.name,
+        sortOrder: channel.sortOrder,
+      });
 
       replaceChannel(response.channel);
       toast.success(response.message);
@@ -353,15 +332,7 @@ function useCreateChannelForm(
     setIsCreatePending(true);
 
     try {
-      const response = await submitChannelRequest(
-        CHANNEL_MANAGEMENT_ENDPOINT.channels(tribeSlug),
-        CHANNEL_MANAGEMENT_FORM.messageMethod,
-        channelSaveResponseSchema,
-        {
-          emoji,
-          name,
-        }
-      );
+      const response = await createTribeChannelRequest({ tribeSlug, emoji, name });
 
       onChannelCreated(response.channel);
 
@@ -432,12 +403,11 @@ function useChannelDeletion(
 
   const handleDeleteChannel = (channel: TribeChannelResult) =>
     runChannelRequest(channel.id, CHANNEL_MANAGEMENT_COPY.fallbackDeleteError, async () => {
-      const response = await submitChannelRequest(
-        CHANNEL_MANAGEMENT_ENDPOINT.channel(tribeSlug, channel.id),
-        CHANNEL_MANAGEMENT_FORM.deleteMethod,
-        channelMessageResponseSchema,
-        deleteTargetChannelId ? { targetChannelId: deleteTargetChannelId } : undefined
-      );
+      const response = await deleteTribeChannelRequest({
+        tribeSlug,
+        channelId: channel.id,
+        targetChannelId: deleteTargetChannelId || undefined,
+      });
 
       removeChannel(channel.id);
       wasChannelDeletedRef.current = true;

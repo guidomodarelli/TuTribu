@@ -27,7 +27,13 @@ function setupRpc({ notifications, tribes, ...context }: RpcOverrides = {}) {
   );
   const routerContext = {
     authenticated: true,
+    channels: {
+      createTribeChannel: async () => ({ status: "forbidden" as const }),
+      updateTribeChannel: async () => ({ status: "forbidden" as const }),
+      deleteTribeChannel: async () => ({ status: "forbidden" as const }),
+    },
     originAllowed: true,
+    revalidateChannels: () => undefined,
     tribes: {
       createTribeInvitation: async () => ({ status: "forbidden" as const }),
       revokeTribeInvitation: async () => ({ status: "forbidden" as const }),
@@ -202,6 +208,7 @@ describe("invitation creation RPC", () => {
   });
 });
 
+describe("channel management RPC", () => {
 describe("invitation revocation RPC", () => {
   const input = { tribeSlug: "matematica-pro", invitationId: "a0bdfe72-aa58-4b15-af01-050990f69223" };
 

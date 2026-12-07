@@ -1,4 +1,16 @@
 import { initTRPC, TRPCError } from "@trpc/server";
+import { channelRpcCreateResponseSchema, channelRpcDeleteResponseSchema, channelRpcUpdateResponseSchema } from "@/src/modules/messages/application/results/tribe-channel-public-dto-schemas";
+import { TRIBE_CHANNEL_MUTATION_STATUS } from "@/src/modules/messages/constants/message-round";
+import {
+  TRIBE_CHANNEL_MUTATION_MESSAGE,
+  TRIBE_NOT_FOUND_FOR_CHANNEL_CREATION_MESSAGE,
+  TRIBE_CHANNEL_UNAUTHORIZED_MESSAGE,
+} from "@/src/modules/messages/constants/tribe-channel-response";
+import {
+  tribeChannelCreateInputSchema,
+  tribeChannelDeletionInputSchema,
+  tribeChannelUpdateInputSchema,
+} from "@/src/modules/messages/infrastructure/api/schemas/tribe-channel-request-schemas";
 import { z } from "zod";
 
 import { notificationInboxSchema, notificationMarkReadResponseSchema, notificationUnreadCountSchema } from "@/src/modules/notifications/application/results/notification-public-dto-schemas";
@@ -16,7 +28,9 @@ type RequestModules = Awaited<ReturnType<typeof createRequestModules>>;
 
 export type TrpcRequestContext = {
   authenticated: boolean;
+  channels: Pick<RequestModules["messages"]["useCases"], "createTribeChannel" | "updateTribeChannel" | "deleteTribeChannel">;
   originAllowed: boolean;
+  revalidateChannels: (tribeSlug: string) => void;
   tribes: Pick<RequestModules["tribes"]["useCases"], "createTribeInvitation" | "revokeTribeInvitation">;
   notifications: Pick<RequestModules["notifications"]["useCases"], "getNotificationInbox" | "getUnreadNotificationCount" | "markAllNotificationsRead" | "markNotificationRead">;
 };
@@ -30,6 +44,7 @@ const TRPC_RESPONSE_MESSAGE: Partial<Record<TRPCError["code"], string>> = {
   UNAUTHORIZED: NOTIFICATION_ROUTE_RESPONSE.unauthorizedMessage,
 } as const;
 
+const CHANNEL_PROCEDURE_PREFIX = "channels.";
 const INVITATION_REVOCATION_PROCEDURE = "invitations.revoke";
 const INVITATION_REVOCATION_RPC_MESSAGE: Partial<Record<TRPCError["code"], string>> = {
   FORBIDDEN: TRIBE_INVITATION_CREATION_COPY.forbidden,
@@ -73,15 +88,16 @@ const INVITATION_ERROR_CODE: Partial<Record<
 
 const trpc = initTRPC.context<TrpcRequestContext>().create({
   errorFormatter({ error, path, shape }) {
-    const scopeMessage = path === INVITATION_PROCEDURE
-      ? INVITATION_RPC_MESSAGE[error.code]
+    const invitationMessage = path === INVITATION_PROCEDURE ? INVITATION_RPC_MESSAGE[error.code] : undefined;
+    const channelMessage = path?.startsWith(CHANNEL_PROCEDURE_PREFIX) && error.code === "UNAUTHORIZED"
+      ? TRIBE_CHANNEL_UNAUTHORIZED_MESSAGE
       : undefined;
     const revocationMessage = path === INVITATION_REVOCATION_PROCEDURE
       ? INVITATION_REVOCATION_RPC_MESSAGE[error.code]
       : undefined;
     const message = error.code === "NOT_FOUND" && path === "notifications.markRead"
       ? NOTIFICATION_ROUTE_RESPONSE.notificationNotFoundMessage
-      : scopeMessage ?? revocationMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
+      : invitationMessage ?? revocationMessage ?? channelMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
 
     return {
       code: shape.code,
@@ -103,6 +119,38 @@ const memberMutation = memberProcedure.use(({ ctx, next }) => {
 
 /** Procedures used by the signed-in browser UI. */
 export const appRouter = trpc.router({
+  channels: trpc.router({
+    create: memberMutation
+      .input(tribeChannelCreateInputSchema)
+      .output(channelRpcCreateResponseSchema)
+      .mutation(async ({ ctx, input }) => {
+        const result = await ctx.channels.createTribeChannel(input);
+        if (result.status === TRIBE_CHANNEL_MUTATION_STATUS.created) ctx.revalidateChannels(input.tribeSlug);
+        const message = result.status === TRIBE_CHANNEL_MUTATION_STATUS.notFound
+          ? TRIBE_NOT_FOUND_FOR_CHANNEL_CREATION_MESSAGE
+          : TRIBE_CHANNEL_MUTATION_MESSAGE[result.status];
+        return { ...result, message };
+      }),
+    update: memberMutation
+      .input(tribeChannelUpdateInputSchema)
+      .output(channelRpcUpdateResponseSchema)
+      .mutation(async ({ ctx, input }) => {
+        const result = await ctx.channels.updateTribeChannel(input);
+        if (result.status === TRIBE_CHANNEL_MUTATION_STATUS.updated) ctx.revalidateChannels(input.tribeSlug);
+        return { ...result, message: TRIBE_CHANNEL_MUTATION_MESSAGE[result.status] };
+      }),
+    remove: memberMutation
+      .input(tribeChannelDeletionInputSchema)
+      .output(channelRpcDeleteResponseSchema)
+      .mutation(async ({ ctx, input }) => {
+        const result = await ctx.channels.deleteTribeChannel(input);
+        if (result.status === TRIBE_CHANNEL_MUTATION_STATUS.deleted ||
+          result.status === TRIBE_CHANNEL_MUTATION_STATUS.movedAndDeleted) {
+          ctx.revalidateChannels(input.tribeSlug);
+        }
+        return { ...result, message: TRIBE_CHANNEL_MUTATION_MESSAGE[result.status] };
+      }),
+  }),
   invitations: trpc.router({
     create: memberMutation
       .input(createTribeInvitationInputSchema)
