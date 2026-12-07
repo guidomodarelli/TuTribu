@@ -6,11 +6,13 @@
  */
 
 import { openAcademyRouteScope } from "@/app/api/tribes/[slug]/academy-route-scope";
+import { academyBonusRevokeDtoSchema } from "@/src/modules/product-access/application/results/academy-public-dto-schemas";
 import { ACADEMY_ROUTE_COPY } from "@/src/modules/product-access/constants/academy-route-copy";
 import {
   ACADEMY_HTTP_STATUS,
   ACADEMY_ROUTE_MESSAGE,
   createAcademyJsonResponse,
+  createAcademyPublicResponse,
   createAcademyUnexpectedResponse,
   parseAcademyRouteInput,
   readAcademyJsonBody,
@@ -70,6 +72,16 @@ export async function POST(
       tribeSlug: params.data.slug,
     });
     const response = REVOKE_RESPONSE[result.status];
+    if (response.status === ACADEMY_HTTP_STATUS.ok) {
+      return createAcademyPublicResponse({
+        body: { message: response.message, status: result.status },
+        logger: scope.logger,
+        metadata: { requestId: scope.requestId, tribeSlug: params.data.slug },
+        schema: academyBonusRevokeDtoSchema,
+        status: response.status,
+      });
+    }
+
 
     return createAcademyJsonResponse(
       { message: response.message, status: result.status },

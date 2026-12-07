@@ -190,6 +190,12 @@ importers:
       '@next/env':
         specifier: ^16.3.4
         version: 16.3.4
+      '@trpc/client':
+        specifier: ^11.36.5
+        version: 11.36.5(@trpc/server@11.36.5(next@16.3.4(@babel/core@7.29.0(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@playwright/test@1.60.0)(@types/node@24.13.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.100.0))(typescript@7.0.2))(typescript@7.0.2)
+      '@trpc/server':
+        specifier: ^11.36.5
+        version: 11.36.5(next@16.3.4(@babel/core@7.29.0(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@playwright/test@1.60.0)(@types/node@24.13.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.100.0))(typescript@7.0.2)
       '@zavudev/sdk':
         specifier: 0.57.0
         version: 0.57.0
@@ -4335,6 +4341,33 @@ packages:
     engines: {node: '>=12', npm: '>=6'}
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
+
+  '@trpc/client@11.36.5':
+    resolution: {integrity: sha512-DETjl/z3C5qHIwKVmU12nb1CpCw0fRVGfGLK+fLymJBFDY407rowv7YC2jnOW8hUYuguSbVOrYaH8KiD7i5yPw==}
+    peerDependencies:
+      '@trpc/server': 11.36.5
+      typescript: '>=5.7.2'
+
+  '@trpc/server@11.36.5':
+    resolution: {integrity: sha512-QLIbkZHFP6MWk3WqAYw3KxAvd5MkxJMyq2TlZ959UpiPM+gl5VJwnn0aYO99yIXbWYF1uep3//HCqqWZXKcdfw==}
+    peerDependencies:
+      '@types/aws-lambda': '*'
+      '@types/express': '*'
+      '@types/ws': '*'
+      fastify: '*'
+      next: '*'
+      typescript: '>=5.7.2'
+    peerDependenciesMeta:
+      '@types/aws-lambda':
+        optional: true
+      '@types/express':
+        optional: true
+      '@types/ws':
+        optional: true
+      fastify:
+        optional: true
+      next:
+        optional: true
 
   '@tsconfig/node18@1.0.3':
     resolution: {integrity: sha512-RbwvSJQsuN9TB04AQbGULYfOGE/RnSFk/FLQ5b0NmDf5Kx2q/lABZbHQPKCO1vZ6Fiwkplu+yb9pGdLy1iGseQ==}
@@ -11928,6 +11961,17 @@ snapshots:
   '@testing-library/user-event@14.6.1(@testing-library/dom@10.4.1)':
     dependencies:
       '@testing-library/dom': 10.4.1
+
+  '@trpc/client@11.36.5(@trpc/server@11.36.5(next@16.3.4(@babel/core@7.29.0(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@playwright/test@1.60.0)(@types/node@24.13.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.100.0))(typescript@7.0.2))(typescript@7.0.2)':
+    dependencies:
+      '@trpc/server': 11.36.5(next@16.3.4(@babel/core@7.29.0(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@playwright/test@1.60.0)(@types/node@24.13.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.100.0))(typescript@7.0.2)
+      typescript: 7.0.2
+
+  '@trpc/server@11.36.5(next@16.3.4(@babel/core@7.29.0(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@playwright/test@1.60.0)(@types/node@24.13.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.100.0))(typescript@7.0.2)':
+    dependencies:
+      typescript: 7.0.2
+    optionalDependencies:
+      next: 16.3.4(@babel/core@7.29.0(supports-color@10.2.2))(@opentelemetry/api@1.10.0)(@playwright/test@1.60.0)(@types/node@24.13.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.100.0)
 
   '@tsconfig/node18@1.0.3': {}
 

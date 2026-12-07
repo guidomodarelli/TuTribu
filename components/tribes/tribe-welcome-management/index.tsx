@@ -94,7 +94,6 @@ const TRIBE_WELCOME_MANAGEMENT_COPY = {
   requiredRuleLabel: "Escribí el acuerdo antes de guardar.",
   saveButton: "Guardar",
   savingButton: "Guardando...",
-  saveSuccess: "Bienvenida actualizada.",
   validationSummary: "Revisá los campos marcados antes de guardar.",
   validationWhatsappPhone:
     "Completá el teléfono de WhatsApp para guardar ese link.",

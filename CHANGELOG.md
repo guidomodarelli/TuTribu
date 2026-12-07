@@ -12,6 +12,12 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 - Los botones, casillas y listas de la app vuelven a funcionar con el mismo motor que antes de la 1.10.0. Las páginas descargan un poco más de código (unos 31 KB), a cambio de que los controles respondan de forma confiable.
 
+### Fixed
+
+- El catálogo de cursos muestra las acciones de gestión según tu permiso actual.
+- Al guardar Historia o Bienvenida, TuTribu muestra una indicación para comprobar los cambios si falta una confirmación válida.
+- La gestión de academia espera una confirmación válida al revocar una bonificación.
+
 ## [1.14.0] - 2026-11-03
 
 ### Changed

@@ -216,7 +216,7 @@ describe("AcademyManagement", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(within(dialog).getByRole("button", { name: "Revocando…" })).toBeDisabled();
 
-    await act(async () => { finishRevoke(new Response(JSON.stringify({ message: "La bonificación quedó revocada." }), { headers: { "Content-Type": "application/json" }, status: 200 })); });
+    await act(async () => { finishRevoke(new Response(JSON.stringify({ message: "La bonificación quedó revocada.", status: "revoked" }), { headers: { "Content-Type": "application/json" }, status: 200 })); });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(String(fetchMock.mock.calls[1]?.[0])).toContain("/members");

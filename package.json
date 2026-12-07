@@ -46,6 +46,8 @@
     "@github/relative-time-element": "^5.0.0",
     "@golfo/ui": "^2.3.0",
     "@next/env": "^16.3.4",
+    "@trpc/client": "^11.36.5",
+    "@trpc/server": "^11.36.5",
     "@zavudev/sdk": "0.57.0",
     "better-auth": "^1.6.11",
     "drizzle-orm": "^0.45.2",

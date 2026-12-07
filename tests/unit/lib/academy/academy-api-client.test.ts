@@ -6,6 +6,7 @@ import {
   fetchOwnAcademyAccess,
   grantAcademyBonus,
   reconcileAcademyCoverage,
+  revokeAcademyBonus,
   startAcademyCheckout,
 } from "@/lib/academy/academy-api-client";
 
@@ -127,4 +128,16 @@ describe("academy api client", () => {
       })
     ).resolves.toEqual({ isSuccess: false, message: ACADEMY_API_FALLBACK_MESSAGE, status: 0 });
   });
+});
+
+
+describe("revokeAcademyBonus", () => {
+  it.each([null, {}, { message: "Error", status: "forbidden" }])(
+    "rejects a response that does not confirm the revocation",
+    async (body) => {
+      respondWithJson(body, 200);
+      await expect(revokeAcademyBonus("matematica-pro", "bonus-1", "Error de carga"))
+        .resolves.toEqual({ isSuccess: false, status: 200, message: ACADEMY_API_FALLBACK_MESSAGE });
+    }
+  );
 });

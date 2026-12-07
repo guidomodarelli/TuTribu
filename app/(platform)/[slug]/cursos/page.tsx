@@ -5,15 +5,10 @@ import { TRIBE_MEMBERSHIP_STATUS } from "@/src/modules/tribes/constants/tribe-pa
 import { resolveSelectedCourse } from "@/src/modules/courses/application/course-selection";
 import { buildTribeCoursesRoute } from "@/lib/courses/course-lesson-route";
 import { resolveVisibleTribePageAccess } from "../tribe-page-access";
-import { findCurrentTribeMembership } from "../tribe-manager-page-access";
 
 const TRIBE_COURSES_PAGE = {
   operation: "tribe-courses-page",
   resolveCoursesFailureMessage: "Failed to resolve tribe courses",
-} as const;
-
-const COURSE_MANAGER_ROLE = {
-  leader: "leader",
 } as const;
 
 function canReadTribeCourses(membershipStatus: string | null): boolean {
@@ -54,10 +49,6 @@ export default async function TribeCoursesPage({
     notFound();
   }
 
-  const currentMembership = await findCurrentTribeMembership(modules, tribe.slug);
-  const canManageCourses =
-    membershipStatus === TRIBE_MEMBERSHIP_STATUS.active &&
-    currentMembership?.role === COURSE_MANAGER_ROLE.leader;
   const courseTree = await modules.courses.useCases
     .getTribeCourses({ tribeSlug: tribe.slug })
     .catch((error: unknown) => {
@@ -68,11 +59,6 @@ export default async function TribeCoursesPage({
       });
       notFound();
     });
-  const viewerPermissions = {
-    ...courseTree.viewerPermissions,
-    canManageCourses:
-      courseTree.viewerPermissions.canManageCourses || canManageCourses,
-  };
   const requestedCourseId = resolvedSearchParams?.curso ?? null;
   const requestedLessonId = resolvedSearchParams?.leccion ?? null;
   const selectedCourse = resolveSelectedCourse(courseTree.courses, {
@@ -92,7 +78,7 @@ export default async function TribeCoursesPage({
       initialCourseId={selectedCourse?.id ?? null}
       initialLessonId={requestedLessonId}
       tribeSlug={tribe.slug}
-      viewerPermissions={viewerPermissions}
+      viewerPermissions={courseTree.viewerPermissions}
     />
   );
 }

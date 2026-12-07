@@ -115,6 +115,7 @@ code{font-family:'DM Mono',monospace;background:#f0ede6;padding:1px 5px;border-r
 <p>Hay acceso a la academia si la membresía es legible (<code>active</code> o <code>muted</code>) <strong>y</strong> existe al menos una concesión no revocada con <code>starts_at &lt;= now() &lt; ends_at</code>. La política de dominio recibe un snapshot y un reloj inyectable; el SQL repite la regla en <code>has_active_product_grant</code>, porque el rol de runtime elude RLS.</p>
 <ul>
   <li>Las fuentes se acumulan y revocar una no anula otra; dos bonificaciones simultáneas no suman días.</li>
+  <li>El servidor y la interfaz validan la confirmación de revocación de una bonificación con el mismo DTO. Los estados de éxito son <code>revoked</code> y <code>already_revoked</code>.</li>
   <li>El vencimiento visible es el fin de la unión continua de intervalos que contiene el instante actual; un hueco corta la cadena (nunca <code>MAX(ends_at)</code>).</li>
   <li>Un miembro bloqueado, removido o sin pertenencia no consume contenido aunque tenga concesiones vigentes.</li>
   <li>La previsualización del líder activo es una capacidad administrativa separada; no es una concesión ni cuenta como conversión.</li>

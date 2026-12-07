@@ -128,6 +128,11 @@ export const academyBonusResultDtoSchema = z.strictObject({
   status: z.enum(["created", "replayed"]),
 });
 
+export const academyBonusRevokeDtoSchema = z.strictObject({
+  message: z.string().min(1),
+  status: z.enum(["revoked", "already_revoked"]),
+});
+
 export const academyCheckoutDtoSchema = z.strictObject({
   checkoutUrl: z.url({ protocol: /^https$/ }),
 });
