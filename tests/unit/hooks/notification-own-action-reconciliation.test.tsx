@@ -20,7 +20,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstub
 
 describe("confirmed own admission reconciliation", () => {
   it("should refresh the open list immediately even while a write temporarily pauses its admission reader", async () => {
-    fetchOwn.mockImplementation(async (input) => Response.json(String(input).endsWith("unread-count") ? { unreadCount: 1 } : updated));
+    fetchOwn.mockImplementation(async (input) => Response.json({ result: { data: String(input).endsWith(".unreadCount") ? { unreadCount: 1 } : updated } }));
     const { result, rerender } = renderHook(({ busy }) => {
       const owner = useAdmissionNotificationRefresh({ enabled: true, paused: busy, scopeKey: "pending-own-request", refresh: readOwn });
       const center = useNotificationCenter(original, { isOpen: true });
@@ -29,12 +29,12 @@ describe("confirmed own admission reconciliation", () => {
     rerender({ busy: true });
     await act(async () => result.current.owner.confirmOwnAction());
     expect(fetchOwn).toHaveBeenCalledTimes(1);
-    expect(fetchOwn.mock.calls[0][0]).toBe("/api/notifications");
+    expect(fetchOwn.mock.calls[0][0]).toBe("/api/trpc/notifications.inbox");
     expect(result.current.center.notifications).toEqual(updated.notifications);
   });
 
   it("should pause the private reader during a write while retaining the admission cadence in the center", async () => {
-    fetchOwn.mockResolvedValue(Response.json({ unreadCount: 1 }));
+    fetchOwn.mockResolvedValue(Response.json({ result: { data: { unreadCount: 1 } } }));
     renderHook(() => {
       useAdmissionNotificationRefresh({ enabled: true, paused: true, scopeKey: "pending-own-request", refresh: readOwn });
       return useNotificationCenter(original);
@@ -42,6 +42,6 @@ describe("confirmed own admission reconciliation", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
     expect(readOwn).not.toHaveBeenCalled();
     expect(fetchOwn).toHaveBeenCalledTimes(1);
-    expect(fetchOwn.mock.calls[0][0]).toBe("/api/notifications/unread-count");
+    expect(fetchOwn.mock.calls[0][0]).toBe("/api/trpc/notifications.unreadCount");
   });
 });

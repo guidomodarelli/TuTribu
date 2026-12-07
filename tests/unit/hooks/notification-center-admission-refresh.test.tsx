@@ -22,7 +22,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 /** @param body - Own public JSON response, consumed by the real browser DTO adapter. @returns A native fetch response without provider data. */
-function response(body: unknown) { return Response.json(body); }
+function response(body: unknown) { return Response.json({ result: { data: body } }); }
 /** @param milliseconds - Elapsed visible browser time. */
 async function advance(milliseconds: number) { await act(async () => { await vi.advanceTimersByTimeAsync(milliseconds); }); }
 /** @param active - Current actual admission visibility. @param isOpen - Whether the user left the notification list open. @returns The real notification owner behind its actual browser adapter. */
@@ -37,7 +37,7 @@ describe("admission-aware notification center", () => {
     const { result } = renderHook(() => useCenter());
     await advance(15000);
     expect(fetchOwn).toHaveBeenCalledTimes(1);
-    expect(fetchOwn.mock.calls[0][0]).toBe("/api/notifications/unread-count");
+    expect(fetchOwn.mock.calls[0][0]).toBe("/api/trpc/notifications.unreadCount");
     expect(result.current.unreadCount).toBe(2);
   });
 
@@ -56,7 +56,7 @@ describe("admission-aware notification center", () => {
     const { result } = renderHook(() => useCenter(true, true));
     await advance(15000);
     expect(fetchOwn).toHaveBeenCalledTimes(1);
-    expect(fetchOwn.mock.calls[0][0]).toBe("/api/notifications");
+    expect(fetchOwn.mock.calls[0][0]).toBe("/api/trpc/notifications.inbox");
     expect(result.current.unreadCount).toBe(0);
     expect(result.current.notifications[0].readAt).not.toBeNull();
   });
@@ -105,12 +105,12 @@ describe("admission-aware notification center", () => {
     const refreshed = { ...inbox, unreadCount: 0, notifications: inbox.notifications.map((notice) => ({ ...notice, readAt: "2026-10-16T12:01:00.000Z" })) };
     fetchOwn.mockImplementationOnce(async () => new Promise((resolve) => { finishRead = resolve; })).mockImplementationOnce(async () => new Promise((resolve) => { finishMark = resolve; })).mockResolvedValue(response(refreshed));
     const { result } = renderHook(() => useCenter(true, true));
-    act(() => result.current.refreshList());
-    act(() => result.current.markRead(inbox.notifications[0].id));
+    await act(async () => { result.current.refreshList(); });
+    await act(async () => { result.current.markRead(inbox.notifications[0].id); });
     act(() => result.current.refreshList());
     await act(async () => finishRead(response(inbox)));
     await act(async () => finishMark(response({ unreadCount: 0 })));
-    expect(fetchOwn.mock.calls.filter((call) => call[0] === "/api/notifications")).toHaveLength(2);
+    expect(fetchOwn.mock.calls.filter((call) => call[0] === "/api/trpc/notifications.inbox")).toHaveLength(2);
     expect(result.current.notifications[0].readAt).toBe("2026-10-16T12:01:00.000Z");
   });
 

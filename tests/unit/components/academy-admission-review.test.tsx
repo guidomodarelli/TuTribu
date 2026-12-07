@@ -176,15 +176,15 @@ describe("visible reviewer inbox refresh", () => {
     data.client.reviewList.mockImplementation(() => currentPage.promise);
     data.client.reviewDetail.mockResolvedValue({ status: "ready", value: { ...data.request, status: "approved", version: 2, eligibleActions: [] } });
     writeAdmissionReviewIntent(viewerId, slug, { requestId, input: { operationId, confirmed: true, expectedVersion: 1, decision: "approve", internalReason: "Motivo original" } });
-    const transport = vi.fn<typeof fetch>().mockImplementation(async (input) => Response.json(String(input).endsWith("unread-count") ? { unreadCount: 1 } : { notifications: [], unreadCount: 0 }));
+    const transport = vi.fn<typeof fetch>().mockImplementation(async (input) => Response.json({ result: { data: String(input).endsWith(".unreadCount") ? { unreadCount: 1 } : { notifications: [], unreadCount: 0 } } }));
     vi.stubGlobal("fetch", transport);
     await act(async () => { render(<>{data.node}<NotificationCenter initialInbox={{ notifications: [], unreadCount: 0 }} /></>, { wrapper: Providers }); });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Notificaciones" })));
-    expect(transport.mock.calls.map(([input]) => String(input))).toEqual(["/api/notifications"]);
+    expect(transport.mock.calls.map(([input]) => String(input))).toEqual(["/api/trpc/notifications.inbox"]);
     await act(async () => original.resolve({ status: "ready", value: { type: "decide_admission_request", state: "completed", operationId, replayed: true, result: { admissionRequestId: requestId, status: "approved", version: 2 } } }));
     expect(data.client.reviewList).toHaveBeenCalledTimes(1);
     expect(screen.queryByLabelText(ADMISSION_REVIEW_UI_COPY.internalReason)).not.toBeInTheDocument();
-    expect(transport.mock.calls.map(([input]) => String(input))).toEqual(["/api/notifications", "/api/notifications"]);
+    expect(transport.mock.calls.map(([input]) => String(input))).toEqual(["/api/trpc/notifications.inbox", "/api/trpc/notifications.inbox"]);
     await act(async () => currentPage.resolve({ status: "ready", value: { items: [], nextCursor: null, platformRequirement: null } }));
     expect(data.client.decide).not.toHaveBeenCalled();
     expect(router.refresh).not.toHaveBeenCalled();
