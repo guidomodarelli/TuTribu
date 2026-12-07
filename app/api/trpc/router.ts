@@ -42,13 +42,16 @@ import {
   tribeInvitationEditResponseSchema,
   tribeInvitationRevocationResponseSchema,
 } from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
+import { selectFreeEntryResponseSchema, setOpenFreeEntryResponseSchema } from "@/src/modules/subscriptions/application/results/free-entry-public-dto-schemas";
+import { FREE_ENTRY_COPY } from "@/src/modules/subscriptions/constants/free-entry";
+import { selectFreeEntryInputSchema, setOpenFreeEntryInputSchema } from "@/src/modules/subscriptions/infrastructure/api/free-entry-request-schemas";
 import { currentSubscriptionPriceResponseSchema } from "@/src/modules/subscriptions/application/results/current-subscription-price-public-dto-schema";
-import type { TribeSubscriptionPriceMutationResult } from "@/src/modules/subscriptions/application/results/tribe-subscription-price-result";
+import type { TribeFreeJoinMutationResult, TribeSubscriptionPriceMutationResult } from "@/src/modules/subscriptions/application/results/tribe-subscription-price-result";
 import { CURRENT_SUBSCRIPTION_PRICE_COPY } from "@/src/modules/subscriptions/constants/current-subscription-price";
 import { selectCurrentSubscriptionPriceInputSchema } from "@/src/modules/subscriptions/infrastructure/api/current-subscription-price-request-schema";
 import { mercadoPagoAccountLabelResponseSchema } from "@/src/modules/subscriptions/application/results/mercado-pago-account-label-public-dto-schemas";
 import { MERCADO_PAGO_ACCOUNT_LABEL_COPY } from "@/src/modules/subscriptions/constants/mercado-pago-account-label";
-import { TRIBE_SUBSCRIPTION_PRICE_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
+import { TRIBE_SUBSCRIPTION_PRICE_STATUS, TRIBE_SUBSCRIPTION_PRODUCT_KEY } from "@/src/modules/subscriptions/constants/subscriptions";
 import type { TribePaymentIntegrationResult } from "@/src/modules/subscriptions/domain/repositories/tribe-payment-integration-repository";
 import { updateMercadoPagoAccountLabelInputSchema } from "@/src/modules/subscriptions/infrastructure/api/mercado-pago-account-label-request-schema";
 import { resolvePublicAppBaseUrl } from "@/src/modules/shared/infrastructure/backend/public-app-base-url";
@@ -62,9 +65,13 @@ export type TrpcRequestContext = {
   messages: Pick<RequestModules["messages"]["useCases"], "deleteTribeMessage">;
   originAllowed: boolean;
   revalidateTribeRound: (tribeSlug: string) => void;
+  revalidateStoryAbout: (tribeSlug: string) => void;
   subscriptions: Pick<
     RequestModules["subscriptions"]["useCases"],
-    "makeTribeSubscriptionPriceCurrent" | "updateTribePaymentIntegrationAccountLabel"
+    | "makeTribeSubscriptionPriceCurrent"
+    | "setTribeFreeJoinAsCurrent"
+    | "setTribeOpenFreeJoin"
+    | "updateTribePaymentIntegrationAccountLabel"
   >;
   tribes: Pick<
     RequestModules["tribes"]["useCases"],
@@ -279,24 +286,59 @@ class TribeMessageDeletionError extends Error {
   }
 }
 
+const SUBSCRIPTION_RPC_MESSAGES: Partial<Record<string, Partial<Record<TRPCError["code"], string>>>> = {
+  [MERCADO_PAGO_ACCOUNT_LABEL_PROCEDURE]: MERCADO_PAGO_ACCOUNT_LABEL_RPC_MESSAGE,
+  [CURRENT_SUBSCRIPTION_PRICE_PROCEDURE]: CURRENT_SUBSCRIPTION_PRICE_RPC_MESSAGE,
+  "subscriptions.selectFreeEntry": {
+    BAD_REQUEST: FREE_ENTRY_COPY.invalid,
+    FORBIDDEN: FREE_ENTRY_COPY.forbidden,
+    INTERNAL_SERVER_ERROR: FREE_ENTRY_COPY.currentUnexpected,
+    NOT_FOUND: FREE_ENTRY_COPY.notFound,
+    UNAUTHORIZED: FREE_ENTRY_COPY.unauthorized,
+  },
+  "subscriptions.setOpenFreeEntry": {
+    BAD_REQUEST: FREE_ENTRY_COPY.invalid,
+    FORBIDDEN: FREE_ENTRY_COPY.openJoinForbidden,
+    INTERNAL_SERVER_ERROR: FREE_ENTRY_COPY.openJoinUnexpected,
+    NOT_FOUND: FREE_ENTRY_COPY.notFound,
+    UNAUTHORIZED: FREE_ENTRY_COPY.unauthorized,
+  },
+};
+
+type FreeEntryFailureCode = Exclude<TribeFreeJoinMutationResult["status"], typeof TRIBE_SUBSCRIPTION_PRICE_STATUS.current>;
+
+/** Retains the domain reason if a free entry setting is rejected. */
+class FreeEntryUpdateError extends Error {
+  override name = "FreeEntryUpdateError";
+
+  constructor(readonly code: FreeEntryFailureCode) {
+    super("Free entry update was rejected");
+  }
+}
+
+/** Gates every confirmation and cache invalidation on a successful write. */
+function assertFreeEntryUpdated(result: TribeFreeJoinMutationResult) {
+  if (result.status !== TRIBE_SUBSCRIPTION_PRICE_STATUS.current) {
+    throw new TRPCError({
+      code: result.status === TRIBE_SUBSCRIPTION_PRICE_STATUS.notFound ? "NOT_FOUND" : "FORBIDDEN",
+      cause: new FreeEntryUpdateError(result.status),
+    });
+  }
+}
+
 const trpc = initTRPC.context<TrpcRequestContext>().create({
   errorFormatter({ error, path, shape }) {
     const invitationMessage = path ? INVITATION_RPC_MESSAGES[path]?.[error.code] : undefined;
     const channelMessage = path?.startsWith(CHANNEL_PROCEDURE_PREFIX) && error.code === "UNAUTHORIZED"
       ? TRIBE_CHANNEL_UNAUTHORIZED_MESSAGE
       : undefined;
-    const accountLabelMessage = path === MERCADO_PAGO_ACCOUNT_LABEL_PROCEDURE
-      ? MERCADO_PAGO_ACCOUNT_LABEL_RPC_MESSAGE[error.code]
-      : undefined;
-    const currentPriceMessage = path === CURRENT_SUBSCRIPTION_PRICE_PROCEDURE
-      ? CURRENT_SUBSCRIPTION_PRICE_RPC_MESSAGE[error.code]
-      : undefined;
     const messageRemovalCopy = path === REMOVE_TRIBE_MESSAGE_PROCEDURE
       ? REMOVE_TRIBE_MESSAGE_RPC_MESSAGE[error.code]
       : undefined;
+    const subscriptionMessage = path ? SUBSCRIPTION_RPC_MESSAGES[path]?.[error.code] : undefined;
     const message = error.code === "NOT_FOUND" && path === "notifications.markRead"
       ? NOTIFICATION_ROUTE_RESPONSE.notificationNotFoundMessage
-      : invitationMessage ?? channelMessage ?? accountLabelMessage ?? currentPriceMessage ?? messageRemovalCopy ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
+      : invitationMessage ?? channelMessage ?? subscriptionMessage ?? messageRemovalCopy ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
 
     return {
       code: shape.code,
@@ -456,12 +498,37 @@ export const appRouter = trpc.router({
       }),
   }),
   subscriptions: trpc.router({
+    selectFreeEntry: memberMutation
+      .input(selectFreeEntryInputSchema)
+      .output(selectFreeEntryResponseSchema)
+      .mutation(async ({ ctx, input }) => {
+        assertFreeEntryUpdated(await ctx.subscriptions.setTribeFreeJoinAsCurrent(input));
+        ctx.revalidateStoryAbout(input.tribeSlug);
+
+        return { freeJoinIsCurrent: true as const, message: FREE_ENTRY_COPY.current };
+      }),
+    setOpenFreeEntry: memberMutation
+      .input(setOpenFreeEntryInputSchema)
+      .output(setOpenFreeEntryResponseSchema)
+      .mutation(async ({ ctx, input }) => {
+        assertFreeEntryUpdated(await ctx.subscriptions.setTribeOpenFreeJoin(input));
+        ctx.revalidateStoryAbout(input.tribeSlug);
+
+        return {
+          openFreeJoinEnabled: input.enabled,
+          message: input.enabled ? FREE_ENTRY_COPY.enabled : FREE_ENTRY_COPY.disabled,
+        };
+      }),
     selectCurrentPrice: memberMutation
       .input(selectCurrentSubscriptionPriceInputSchema)
       .output(currentSubscriptionPriceResponseSchema)
-      .mutation(async ({ ctx, input }) =>
-        confirmCurrentPriceSelection(await ctx.subscriptions.makeTribeSubscriptionPriceCurrent(input))
-      ),
+      .mutation(async ({ ctx, input }) => {
+        const selection = confirmCurrentPriceSelection(await ctx.subscriptions.makeTribeSubscriptionPriceCurrent(input));
+        if (selection.price.productKey === TRIBE_SUBSCRIPTION_PRODUCT_KEY.membership) {
+          ctx.revalidateStoryAbout(input.tribeSlug);
+        }
+        return selection;
+      }),
     updateAccountLabel: memberMutation
       .input(updateMercadoPagoAccountLabelInputSchema)
       .output(mercadoPagoAccountLabelResponseSchema)
