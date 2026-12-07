@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "id": "tribe.courses.manage-content",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Tribu",
+    "page": "Cursos",
+    "section": "Gestionar",
+    "subflow": "Crear, editar y eliminar cursos, módulos y lecciones"
+  },
+  "description": "Valida la entidad guardada o eliminada y revierte la vista optimista cuando falta confirmación.",
+  "routes": [
+    "/[slug]/cursos/gestionar"
+  ],
+  "entries": [
+    {
+      "path": "components/courses/tribe-courses-management/index.tsx",
+      "symbol": "TribeCoursesManagement"
+    },
+    {
+      "path": "components/courses/tribe-courses-catalog-management/index.tsx",
+      "symbol": "TribeCoursesCatalogManagement"
+    },
+    {
+      "path": "app/api/tribes/[slug]/courses/[courseId]/route.ts",
+      "symbol": "*"
+    },
+    {
+      "path": "app/api/tribes/[slug]/courses/modules/[moduleId]/route.ts",
+      "symbol": "*"
+    },
+    {
+      "path": "app/api/tribes/[slug]/courses/lessons/[lessonId]/route.ts",
+      "symbol": "*"
+    }
+  ],
+  "dependsOn": [
+    {
+      "path": "src/modules/courses/setup.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "role": "server",
+      "symbol": "buildCoursesModule"
+    },
+    {
+      "path": "src/modules/courses/infrastructure/repositories/postgres-course-repository.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "role": "server",
+      "symbol": "PostgresCourseRepository"
+    },
+    {
+      "path": "src/modules/auth/setup.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "role": "server",
+      "symbol": "buildAuthModule"
+    },
+    {
+      "path": "src/modules/auth/infrastructure/repositories/better-auth-session-repository.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "role": "server",
+      "symbol": "BetterAuthSessionRepository"
+    },
+    {
+      "path": "src/modules/auth/infrastructure/composition/authenticated-account-provider.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "role": "server",
+      "symbol": "createRequestAuthenticatedAccountProvider"
+    }
+  ],
+  "origin": "curated"
+}
