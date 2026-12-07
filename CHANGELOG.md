@@ -14,6 +14,7 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 ### Fixed
 
+- Al iniciar o reintentar un pago de membresía, TuTribu verifica el enlace de destino y muestra un error si no puede abrir el pago.
 - En Precios, el alta, la edición y la eliminación esperan una confirmación. Cuando el primer precio de membresía queda como actual, la pantalla actualiza la opción gratuita.
 - Bienvenida abre el destino de un recurso solo después de confirmar la elección. Si falla, podés volver a elegirlo.
 - En los comentarios de Cursos, TuTribu distingue un hilo vacío de un error y conserva el borrador o el comentario si el servidor no confirma el cambio.

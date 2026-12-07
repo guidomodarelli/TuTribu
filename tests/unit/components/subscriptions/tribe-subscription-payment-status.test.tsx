@@ -87,14 +87,49 @@ describe("TribeSubscriptionPaymentStatus", () => {
     }
   );
 
+  it.each([
+    { checkoutUrl: "http://pagos.example.test/checkout" },
+    { subscriptionUrl: "/otra-tribu/suscripcion" },
+  ])("does not navigate unless the checkout response confirms the destination", async (payload) => {
+    const user = userEvent.setup();
+    global.fetch = vi.fn(async () => Response.json(payload));
+
+    render(
+      <TribeSubscriptionPaymentStatus
+        subscriptionStatus={TRIBE_MEMBER_SUBSCRIPTION_STATUS.paymentBlocked}
+        tribeSlug="matematica-pro"
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Volver a pagar" }));
+
+    expect(await screen.findByText("No pudimos iniciar el pago. Intentá de nuevo.")).toBeInTheDocument();
+    expect(browserNavigation.navigateToUrl).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Volver a pagar" })).toBeEnabled();
+  });
+
+  it("returns to the subscription page of the same tribe when it is already active", async () => {
+    const user = userEvent.setup();
+    global.fetch = vi.fn(async () => Response.json({ subscriptionUrl: "/matematica-pro/suscripcion" }));
+
+    render(
+      <TribeSubscriptionPaymentStatus
+        subscriptionStatus={TRIBE_MEMBER_SUBSCRIPTION_STATUS.paymentBlocked}
+        tribeSlug="matematica-pro"
+      />
+    );
+    await user.click(screen.getByRole("button", { name: "Volver a pagar" }));
+
+    await waitFor(() => expect(browserNavigation.navigateToUrl)
+      .toHaveBeenCalledExactlyOnceWith("/matematica-pro/suscripcion"));
+  });
+
   it("shows a safe retry error when checkout cannot start", async () => {
     const user = userEvent.setup();
-    global.fetch = vi.fn(async () => ({
-      json: async () => ({
-        message: "No pudimos iniciar el pago. Intentá de nuevo.",
-      }),
-      ok: false,
-    })) as Mock;
+    global.fetch = vi.fn(async () => Response.json({
+      message: "La tribu no tiene un precio actual disponible.",
+      requestId: "checkout-test",
+    }, { status: 400 }));
 
     render(
       <TribeSubscriptionPaymentStatus
@@ -106,7 +141,7 @@ describe("TribeSubscriptionPaymentStatus", () => {
     await user.click(screen.getByRole("button", { name: "Volver a pagar" }));
 
     expect(
-      await screen.findByText("No pudimos iniciar el pago. Intentá de nuevo.")
+      await screen.findByText("La tribu no tiene un precio actual disponible.")
     ).toBeInTheDocument();
   });
 

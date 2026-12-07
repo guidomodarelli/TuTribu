@@ -1,3 +1,4 @@
+import { subscriptionStartCheckoutSchema } from "@/src/modules/subscriptions/application/results/subscription-start-public-dto-schemas";
 import { createHash } from "crypto";
 import type { ReactNode } from "react";
 
@@ -332,7 +333,11 @@ export async function startInvitationSubscriptionAction({
     }));
 
   if (INVITATION_SUBSCRIPTION.checkoutUrlProperty in result) {
-    redirect(result.checkoutUrl);
+    const checkout = subscriptionStartCheckoutSchema.safeParse({ checkoutUrl: result.checkoutUrl });
+    if (checkout.success) {
+      redirect(checkout.data.checkoutUrl);
+    }
+    redirect(buildInvitationStatusPath(slug, token, TRIBE_MEMBER_SUBSCRIPTION_STATUS.paymentBlocked));
   }
 
   redirect(buildInvitationStatusPath(slug, token, result.status));

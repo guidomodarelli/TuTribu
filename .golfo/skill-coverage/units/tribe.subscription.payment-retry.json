@@ -8,14 +8,14 @@
     "section": null,
     "subflow": "Reintentar el pago"
   },
-  "description": "Reintentar el pago de una suscripción con cobro pendiente o rechazado.",
+  "description": "Reintentar el pago y navegar después de validar el destino confirmado.",
   "routes": [
     "/[slug]/suscripcion"
   ],
   "entries": [
     {
       "path": "components/subscriptions/tribe-subscription-payment-status/index.tsx",
-      "symbol": "TribeSubscriptionPaymentStatus/handleRetryPayment"
+      "symbol": "useRetrySubscriptionPayment"
     },
     {
       "path": "app/api/tribes/[slug]/subscriptions/start/route.ts",
