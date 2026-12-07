@@ -1268,15 +1268,19 @@ function useProviderPlanVerification({
     const controller = new AbortController();
     const { signal } = controller;
 
-    setIsVerifyingProviderPlans(true);
-    setProviderVerificationMessage(PRICE_MANAGEMENT_COPY.verifyingProviderPlans);
+    // Let a disposed effect abort before it starts a provider request (including Strict Mode's probe).
+    void Promise.resolve().then(() => {
+      signal.throwIfAborted();
+      setIsVerifyingProviderPlans(true);
+      setProviderVerificationMessage(PRICE_MANAGEMENT_COPY.verifyingProviderPlans);
 
-    void submitVerificationRequest(
-      buildProviderPlansVerificationEndpoint(tribeSlug),
-      providerPlansVerificationResponseSchema,
-      PRICE_MANAGEMENT_COPY.fallbackVerifyProviderPlanError,
-      signal
-    ).then((response) => {
+      return submitVerificationRequest(
+        buildProviderPlansVerificationEndpoint(tribeSlug),
+        providerPlansVerificationResponseSchema,
+        PRICE_MANAGEMENT_COPY.fallbackVerifyProviderPlanError,
+        signal
+      );
+    }).then((response) => {
       if (!signal.aborted) {
         applyProviderPlanVerificationResponse(response);
         setProviderVerificationMessage(response.message);
