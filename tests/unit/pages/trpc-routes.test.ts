@@ -34,6 +34,9 @@ function setupRpc({ notifications, tribes, ...context }: RpcOverrides = {}) {
     },
     originAllowed: true,
     revalidateChannels: () => undefined,
+    subscriptions: {
+      updateTribePaymentIntegrationAccountLabel: async () => ({ status: "forbidden" as const }),
+    },
     tribes: {
       createTribeInvitation: async () => ({ status: "forbidden" as const }),
       revokeTribeInvitation: async () => ({ status: "forbidden" as const }),
@@ -343,5 +346,64 @@ describe("invitation editing RPC", () => {
       message: "Revisá el canal, la campaña y el referente antes de guardar.",
     });
     expect(updateTribeInvitationReferralMetadata).not.toHaveBeenCalled();
+  });
+});
+
+describe("Mercado Pago account alias RPC", () => {
+  const input = {
+    accountLabel: "Cuenta de cursos",
+    paymentIntegrationId: "64d5f1f8-fb4f-4a64-bd12-1d5d1978af52",
+    tribeSlug: "matematica-pro",
+  };
+
+  it("confirms the saved label without returning provider account data", async () => {
+    const updateTribePaymentIntegrationAccountLabel = vi.fn<
+      TrpcRequestContext["subscriptions"]["updateTribePaymentIntegrationAccountLabel"]
+    >(async () => ({
+      status: "updated",
+      account: {
+        accountLabel: input.accountLabel,
+        id: input.paymentIntegrationId,
+        providerAccountEmail: "cuenta@example.test",
+        providerAccountId: "provider-account",
+        status: "connected",
+      },
+    }));
+    const { client } = setupRpc({ subscriptions: { updateTribePaymentIntegrationAccountLabel } });
+
+    await expect(client.subscriptions.updateAccountLabel.mutate({
+      ...input,
+      accountLabel: "  Cuenta de cursos  ",
+    })).resolves.toEqual({
+      account: { accountLabel: input.accountLabel, id: input.paymentIntegrationId },
+      message: "Alias actualizado.",
+    });
+    expect(updateTribePaymentIntegrationAccountLabel).toHaveBeenCalledExactlyOnceWith(input);
+  });
+
+  it("retains the domain reason of a denied update on the server", async () => {
+    const { client, observeFailure } = setupRpc();
+
+    await expect(client.subscriptions.updateAccountLabel.mutate(input)).rejects.toMatchObject({
+      data: { code: "FORBIDDEN", httpStatus: 403 },
+      message: "No tenés permisos para gestionar cuentas de Mercado Pago.",
+    });
+    expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
+      { name: "AccountLabelUpdateError", code: "forbidden" },
+    ]));
+  });
+
+  it("returns an error when the use case reports a save without the account", async () => {
+    const { client, observeFailure } = setupRpc({
+      subscriptions: { updateTribePaymentIntegrationAccountLabel: async () => ({ status: "updated" }) },
+    });
+
+    await expect(client.subscriptions.updateAccountLabel.mutate(input)).rejects.toMatchObject({
+      data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
+      message: "No pudimos actualizar el alias. Intentá de nuevo.",
+    });
+    expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
+      { name: "AccountLabelUpdateError", code: "account_label_confirmation_missing" },
+    ]));
   });
 });

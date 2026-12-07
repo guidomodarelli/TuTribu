@@ -9,14 +9,13 @@ import type {
   TribePaymentIntegrationRepository,
   UpdateTribePaymentIntegrationAccountLabelCommand,
 } from "@/src/modules/subscriptions/domain/repositories/tribe-payment-integration-repository";
+import { PAYMENT_INTEGRATION_ACCOUNT_LABEL_MAX_LENGTH } from "@/src/modules/subscriptions/constants/mercado-pago-account-label";
 import { TRIBE_SUBSCRIPTION_PRICE_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import { normalizeUuid } from "@/src/modules/shared/application/validation/uuid";
 
 type TribePaymentIntegrationDependencies = {
   tribePaymentIntegrationRepository: TribePaymentIntegrationRepository;
 };
-
-const PAYMENT_INTEGRATION_ACCOUNT_LABEL_MAX_LENGTH = 80;
 
 /**
  * Normalizes nullable text fields in integration commands.

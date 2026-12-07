@@ -42,6 +42,11 @@ import type {
   TribeMercadoPagoAccountResult,
   TribeSubscriptionPriceResult,
 } from "@/src/modules/subscriptions/application/results/tribe-subscription-price-result";
+import {
+  AccountLabelRequestError,
+  updateMercadoPagoAccountLabelRequest,
+} from "@/lib/subscriptions/mercado-pago-account-label-api-client";
+import { MERCADO_PAGO_ACCOUNT_LABEL_COPY } from "@/src/modules/subscriptions/constants/mercado-pago-account-label";
 import { MERCADO_PAGO_CONNECTION_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import type { TribeInvitationListItemResult } from "@/src/modules/tribes/application/results/tribe-invitation-result";
 import { BUENOS_AIRES_TIME_ZONE } from "@/src/constants/date-time";
@@ -175,7 +180,6 @@ const PRICE_MANAGEMENT_ROUTE = {
   freeJoinMakeCurrentSegment: "/free-join/make-current",
   openFreeJoinSegment: "/free-join/open",
   makeCurrentSegment: "/make-current",
-  mercadoPagoAccountsSegment: "/subscriptions/mercado-pago-accounts",
   pricesSegment: "/subscriptions/prices",
   subscriberDiagnosticsReconcileSegment:
     "/subscriptions/subscriber-diagnostics/reconcile",
@@ -326,11 +330,6 @@ type SubscriberDiagnosticsReconciliationResponse = {
   verifiedCount?: number;
 };
 
-type MercadoPagoAccountResponse = {
-  account?: TribeMercadoPagoAccountResult;
-  message?: string;
-};
-
 type PriceFieldErrors = {
   amount?: string;
   trialFrequency?: string;
@@ -449,26 +448,6 @@ function buildPriceEndpoint(tribeSlug: string, priceId: string): string {
     buildPricesEndpoint(tribeSlug) +
     PRICE_MANAGEMENT_ROUTE.segmentSeparator +
     priceId
-  );
-}
-
-/**
- * Builds the Mercado Pago account item endpoint.
- *
- * @param tribeSlug - Current tribe slug.
- * @param paymentIntegrationId - Payment integration identifier.
- * @returns Mercado Pago account API endpoint.
- */
-function buildMercadoPagoAccountEndpoint(
-  tribeSlug: string,
-  paymentIntegrationId: string
-): string {
-  return (
-    PRICE_MANAGEMENT_ROUTE.apiTribes +
-    tribeSlug +
-    PRICE_MANAGEMENT_ROUTE.mercadoPagoAccountsSegment +
-    PRICE_MANAGEMENT_ROUTE.segmentSeparator +
-    paymentIntegrationId
   );
 }
 
@@ -1410,42 +1389,34 @@ function createAccountLabelHandlers({
     setPendingAction(PRICE_MANAGEMENT_COPY.accountLabelSaveButton);
 
     try {
-      const response = (await submitPriceRequest(
-        buildMercadoPagoAccountEndpoint(tribeSlug, selectedMercadoPagoAccount.id),
-        PRICE_MANAGEMENT_REQUEST.patchMethod,
-        {
-          accountLabel: trimmedAccountLabel,
-        }
-      )) as MercadoPagoAccountResponse;
-      const updatedAccount = response.account;
+      const { account, message } = await updateMercadoPagoAccountLabelRequest({
+        accountLabel: trimmedAccountLabel,
+        paymentIntegrationId: selectedMercadoPagoAccount.id,
+        tribeSlug,
+      });
+      const accountId = selectedMercadoPagoAccount.id;
 
-      if (updatedAccount) {
-        accounts.setAccountLabelOverrideByPaymentIntegrationId((currentLabels) => ({
-          ...currentLabels,
-          [updatedAccount.id]: updatedAccount.accountLabel,
-        }));
-        accounts.setAccountLabelDraftByPaymentIntegrationId((currentLabels) => ({
-          ...currentLabels,
-          [updatedAccount.id]: updatedAccount.accountLabel,
-        }));
-        setPriceItems((currentPrices) =>
-          currentPrices.map((price) =>
-            price.paymentIntegrationId === updatedAccount.id
-              ? {
-                  ...price,
-                  mercadoPagoAccountLabel: updatedAccount.accountLabel,
-                }
-              : price
-          )
-        );
-      }
-
-      toast.success(response.message ?? PRICE_MANAGEMENT_COPY.accountLabelSaveButton);
+      accounts.setAccountLabelOverrideByPaymentIntegrationId((currentLabels) => ({
+        ...currentLabels,
+        [accountId]: account.accountLabel,
+      }));
+      accounts.setAccountLabelDraftByPaymentIntegrationId((currentLabels) => ({
+        ...currentLabels,
+        [accountId]: account.accountLabel,
+      }));
+      setPriceItems((currentPrices) =>
+        currentPrices.map((price) =>
+          price.paymentIntegrationId === accountId
+            ? { ...price, mercadoPagoAccountLabel: account.accountLabel }
+            : price
+        )
+      );
+      toast.success(message);
     } catch (error) {
       toast.error(
-        error instanceof PriceRequestError
+        error instanceof AccountLabelRequestError
           ? error.message
-          : PRICE_MANAGEMENT_COPY.fallbackUpdateError
+          : MERCADO_PAGO_ACCOUNT_LABEL_COPY.unexpected
       );
     } finally {
       setPendingAction((current) =>
