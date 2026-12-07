@@ -146,8 +146,6 @@ export const TRIBE_ROUND_COPY = {
     "Esta acción elimina el mensaje del feed y no se puede deshacer.",
   messageDeleteConfirmSubmit: "Eliminar",
   messageDeleteConfirmTitle: "Eliminar mensaje",
-  messageDeleteError: "No pudimos eliminar el mensaje.",
-  messageDeleteSuccess: "Mensaje eliminado.",
   messageEditButton: "Editar mensaje",
   messageEditCreatedAtButton: "Editar fecha de creación",
   messageEditCreatedAtCancel: "Cancelar",
@@ -550,7 +548,7 @@ export type TribeRoundProps = {
   round: TribeRoundResult;
 };
 
-export type ApiErrorResponse = {
+type ApiErrorResponse = {
   message?: string;
 };
 

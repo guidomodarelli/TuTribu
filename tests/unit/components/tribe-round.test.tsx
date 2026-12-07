@@ -6706,75 +6706,88 @@ describe("TribeRound", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("asks for confirmation before deleting a feed message", async () => {
-    const user = userEvent.setup();
+  it.each([{ confirmed: true }, { confirmed: false }])(
+    "only deletes the feed message after a confirmed response ($confirmed)",
+    async ({ confirmed }) => {
+      const user = userEvent.setup();
 
-    (global.fetch as Mock).mockResolvedValueOnce({
-      json: async () => ({
-        message: "Mensaje eliminado.",
-      }),
-      ok: true,
-      statusText: "OK",
-    });
-
-    render(
-      <TribeRound
-        authenticatedMember={authenticatedMember}
-        tribeSlug="matematica-pro"
-        round={{
-          ...round,
-          messages: [
-            {
-              ...round.messages[0],
-              permissions: {
-                canDelete: true,
-                canEdit: false,
-              },
-            },
-          ],
-        }}
-      />
-    );
-
-    await user.click(
-      screen.getByRole("button", { name: "Acciones del mensaje" })
-    );
-    await user.click(
-      screen.getByRole("menuitem", { name: "Eliminar mensaje" })
-    );
-
-    expect(global.fetch).not.toHaveBeenCalled();
-
-    const confirmationDialog = screen.getByRole("dialog", {
-      name: "Eliminar mensaje",
-    });
-
-    expect(confirmationDialog).toBeInTheDocument();
-    expect(
-      within(confirmationDialog).getByText(
-        "Esta acción elimina el mensaje del feed y no se puede deshacer."
-      )
-    ).toBeInTheDocument();
-
-    const confirmButton = within(confirmationDialog).getByRole("button", {
-      name: "Eliminar",
-    });
-
-    expect(confirmButton).toHaveClass("TribeRound__deleteMessageConfirmButton");
-
-    await user.click(confirmButton);
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        "/api/tribes/matematica-pro/messages/message-1",
-        expect.objectContaining({
-          method: "DELETE",
+      const messageId = "8843f987-9af1-42d8-927d-2dd00d0e7680";
+      (global.fetch as Mock).mockResolvedValueOnce(
+        Response.json({
+          result: { data: confirmed ? { messageId, message: "Mensaje eliminado." } : {} },
         })
       );
-    });
-    expect(screen.queryByText("Anuncio inicial")).not.toBeInTheDocument();
-    expect(toast.success).toHaveBeenCalledWith("Mensaje eliminado.");
-  });
+
+      render(
+        <TribeRound
+          authenticatedMember={authenticatedMember}
+          tribeSlug="matematica-pro"
+          round={{
+            ...round,
+            messages: [
+              {
+                ...round.messages[0],
+                id: messageId,
+                permissions: {
+                  canDelete: true,
+                  canEdit: false,
+                },
+              },
+            ],
+          }}
+        />
+      );
+
+      await user.click(
+        screen.getByRole("button", { name: "Acciones del mensaje" })
+      );
+      await user.click(
+        screen.getByRole("menuitem", { name: "Eliminar mensaje" })
+      );
+
+      expect(global.fetch).not.toHaveBeenCalled();
+
+      const confirmationDialog = screen.getByRole("dialog", {
+        name: "Eliminar mensaje",
+      });
+
+      expect(confirmationDialog).toBeInTheDocument();
+      expect(
+        within(confirmationDialog).getByText(
+          "Esta acción elimina el mensaje del feed y no se puede deshacer."
+        )
+      ).toBeInTheDocument();
+
+      const confirmButton = within(confirmationDialog).getByRole("button", {
+        name: "Eliminar",
+      });
+
+      expect(confirmButton).toHaveClass("TribeRound__deleteMessageConfirmButton");
+
+      await user.click(confirmButton);
+
+      await waitFor(() => {
+        expect(global.fetch).toHaveBeenCalledWith(
+          "/api/trpc/messages.remove",
+          expect.objectContaining({
+            body: JSON.stringify({ messageId, tribeSlug: "matematica-pro" }),
+            method: "POST",
+          })
+        );
+      });
+      if (confirmed) {
+        await waitFor(() => expect(screen.queryByText("Anuncio inicial")).not.toBeInTheDocument());
+        expect(toast.success).toHaveBeenCalledWith("Mensaje eliminado.");
+      } else {
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+          "No pudimos confirmar la eliminación. Actualizá el Fogón para comprobarla."
+        ));
+        expect(screen.getByText("Anuncio inicial")).toBeInTheDocument();
+        expect(confirmationDialog).toBeInTheDocument();
+        expect(toast.success).not.toHaveBeenCalled();
+      }
+    }
+  );
 
   it("preserves timestamp precision and refreshes pagination after editing message date", async () => {
     const user = userEvent.setup();

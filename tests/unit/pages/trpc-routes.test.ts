@@ -27,14 +27,15 @@ function setupRpc({ notifications, subscriptions, tribes, ...context }: RpcOverr
     async () => ({ status: "marked", unreadCount: 2 })
   );
   const routerContext = {
-    authenticated: true,
+    authenticatedMemberId: "session-member",
     channels: {
       createTribeChannel: async () => ({ status: "forbidden" as const }),
       updateTribeChannel: async () => ({ status: "forbidden" as const }),
       deleteTribeChannel: async () => ({ status: "forbidden" as const }),
     },
+    messages: { deleteTribeMessage: async () => ({ status: "forbidden" as const }) },
     originAllowed: true,
-    revalidateChannels: () => undefined,
+    revalidateTribeRound: () => undefined,
     revalidateStoryAbout: () => undefined,
     subscriptions: {
       makeTribeSubscriptionPriceCurrent: async () => ({ status: "forbidden" as const }),
@@ -115,7 +116,7 @@ describe("notification RPC", () => {
 
   it("rejects calls without an authenticated member before touching their inbox", async () => {
     const { client, getUnreadNotificationCount, markAllNotificationsRead } = setupRpc({
-      authenticated: false,
+      authenticatedMemberId: null,
     });
 
     await expect(client.notifications.unreadCount.query()).rejects.toMatchObject({
@@ -252,7 +253,7 @@ describe("channel management RPC", () => {
   const input = { tribeSlug, name: "Novedades", emoji: "⭐" };
 
   it("asks visitors to sign in to manage channels", async () => {
-    const { client } = setupRpc({ authenticated: false });
+    const { client } = setupRpc({ authenticatedMemberId: null });
 
     await expect(client.channels.create.mutate(input)).rejects.toMatchObject({
       data: { code: "UNAUTHORIZED", httpStatus: 401 },
@@ -265,14 +266,14 @@ describe("channel management RPC", () => {
       status: "created",
       channel: { accessScope: "tribemates", emoji: input.emoji, id: NOTIFICATION_ID, name: input.name, slug: "novedades", sortOrder: 20 },
     }));
-    const revalidateChannels = vi.fn();
+    const revalidateTribeRound = vi.fn();
     const { client } = setupRpc({
       channels: {
         createTribeChannel,
         updateTribeChannel: async () => ({ status: "forbidden" }),
         deleteTribeChannel: async () => ({ status: "last_channel" }),
       },
-      revalidateChannels,
+      revalidateTribeRound,
     });
 
     await expect(client.channels.create.mutate(input)).resolves.toMatchObject({
@@ -285,7 +286,7 @@ describe("channel management RPC", () => {
       status: "last_channel",
       message: "La tribu necesita al menos un canal.",
     });
-    expect(revalidateChannels).toHaveBeenCalledExactlyOnceWith(tribeSlug);
+    expect(revalidateTribeRound).toHaveBeenCalledExactlyOnceWith(tribeSlug);
   });
 });
 
@@ -476,6 +477,43 @@ describe("current subscription price RPC", () => {
     expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
       { name: "CurrentPriceSelectionError", code: "current_price_confirmation_missing" },
     ]));
+  });
+});
+
+describe("message deletion RPC", () => {
+  const input = { messageId: "8843f987-9af1-42d8-927d-2dd00d0e7680", tribeSlug: "matematica-pro" };
+
+  it("uses the session actor and returns the deleted message's identity", async () => {
+    const deleteTribeMessage = vi.fn<TrpcRequestContext["messages"]["deleteTribeMessage"]>(
+      async () => ({ status: "deleted" })
+    );
+    const revalidateTribeRound = vi.fn();
+    const { client } = setupRpc({
+      authenticatedMemberId: "signed-in-member",
+      messages: { deleteTribeMessage },
+      revalidateTribeRound,
+    });
+
+    await expect(client.messages.remove.mutate(input)).resolves.toEqual({
+      message: "Mensaje eliminado.",
+      messageId: input.messageId,
+    });
+    expect(deleteTribeMessage).toHaveBeenCalledExactlyOnceWith({ ...input, userId: "signed-in-member" });
+    expect(revalidateTribeRound).toHaveBeenCalledExactlyOnceWith(input.tribeSlug);
+  });
+
+  it("keeps the domain rejection in diagnostics and skips cache invalidation", async () => {
+    const revalidateTribeRound = vi.fn();
+    const { client, observeFailure } = setupRpc({ revalidateTribeRound });
+
+    await expect(client.messages.remove.mutate(input)).rejects.toMatchObject({
+      data: { code: "FORBIDDEN", httpStatus: 403 },
+      message: "No tenés permisos para eliminar este mensaje.",
+    });
+    expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
+      { name: "TribeMessageDeletionError", code: "forbidden" },
+    ]));
+    expect(revalidateTribeRound).not.toHaveBeenCalled();
   });
 });
 
