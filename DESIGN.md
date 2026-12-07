@@ -66,6 +66,10 @@ Only create a product-specific custom component when the shared library has
 no suitable composition. Custom components must respect the visual language,
 spacing, tokens, interaction patterns and SCSS Module conventions.
 
+Keep new interface components reusable even with one initial caller. Search
+for equivalent patterns before creating or changing one. Fix shared behavior
+in the reusable component and apply it in equivalent callers.
+
 ## Layout
 
 - Use the page itself as the main surface.
@@ -92,6 +96,12 @@ spacing, tokens, interaction patterns and SCSS Module conventions.
 - Keep compact panels, forms, sidebars, and tool surfaces visually dense enough
   for repeated use.
 - Keep labels short and specific.
+- Make the page title, section headings, field labels, and supporting copy
+  recognizable at a glance. Use size, the permitted weights, color, and spacing
+  to distinguish levels. Check the hierarchy at the narrowest supported width
+  and keep supporting text legible.
+
+See [interface component conventions](docs/conventions/interface-components.htm).
 
 ## Interaction
 
@@ -101,6 +111,9 @@ spacing, tokens, interaction patterns and SCSS Module conventions.
   - Inputs, selects, checkboxes, switches, and sliders for forms.
   - Lists, tables, or definition lists for structured information.
 - Critical actions must show clear disabled, loading, success, and error states.
+- Keep inline creation as a draft until confirmation. Close and Escape discard
+  the draft before any external effect. When editing an existing item, cancel
+  preserves the saved value.
 
 ## Buttons and action links
 

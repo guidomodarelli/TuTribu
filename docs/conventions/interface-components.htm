@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Componentes, altas en línea y jerarquía de interfaz</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap');
+* { box-sizing: border-box; }
+body { max-width: 860px; margin: 0 auto; padding: 48px 24px 80px; background: #f8f7f4; color: #333; font: 14px/1.7 'DM Sans', sans-serif; }
+.doc-header { margin-bottom: 40px; padding-bottom: 20px; border-bottom: 2px solid #1a1a1a; }
+h1, h2 { margin: 0; color: #1a1a1a; font-weight: 600; }
+h1 { font-size: 28px; line-height: 1.2; }
+h2 { padding-bottom: 8px; border-bottom: 1px solid #e0ddd6; font-size: 20px; line-height: 1.3; }
+section { margin-block: 32px; }
+p { margin: 12px 0; }
+.doc-sub { margin-bottom: 0; color: #555; }
+a { color: #1a4f7a; text-underline-offset: 2px; }
+code, kbd { padding: 1px 5px; border-radius: 3px; background: #f0ede6; font: 12px 'DM Mono', monospace; }
+</style>
+</head>
+<body>
+<main>
+  <header class="doc-header">
+    <h1>Componentes, altas en línea y jerarquía de interfaz</h1>
+    <p class="doc-sub">Convenciones para mantener interacciones y estilos coherentes entre pantallas de TuTribu.</p>
+  </header>
+
+  <section aria-labelledby="shared-components">
+    <h2 id="shared-components">Componentes reutilizables</h2>
+    <p>Antes de crear o cambiar un componente visual, buscá equivalentes en todo el producto y revisá los componentes de <code>@golfo/ui</code>. Ubicá los componentes nuevos en la capa compartida o de producto que les corresponda, aunque por ahora tengan un solo uso.</p>
+    <p>Corregí los patrones comunes en su implementación compartida y aplicá el cambio a los usos equivalentes. Extraé un patrón repetido cuando las implementaciones compartan el mismo contrato. La <a href="../architecture/shared-ui-library.htm">arquitectura de la biblioteca compartida</a> define dónde integrar y publicar los componentes.</p>
+  </section>
+
+  <section aria-labelledby="inline-creation">
+    <h2 id="inline-creation">Altas en línea</h2>
+    <p>Mantené los datos de un alta como borrador hasta que la persona confirme. El botón de cerrar y <kbd>Escape</kbd> descartan el borrador antes de persistir, sincronizar o ejecutar efectos externos. Al cancelar la edición de un elemento existente, conservá el valor guardado.</p>
+    <p>Usá el mismo editor para altas y ediciones. Dale a cancelar un nombre accesible acorde al caso y devolvé el foco al disparador correspondiente cuando termine la interacción.</p>
+  </section>
+
+  <section aria-labelledby="hierarchy">
+    <h2 id="hierarchy">Jerarquía visual y tipográfica</h2>
+    <p>Distinguí el título de pantalla, los encabezados de sección, las etiquetas de campo y el texto auxiliar mediante la escala tipográfica, el peso, el color y el espaciado del producto. Verificá que los cuatro niveles se reconozcan de un vistazo y que el texto secundario siga siendo legible.</p>
+    <p>Comprobá la jerarquía en los anchos admitidos, incluido el más angosto. Para los criterios de composición, consultá la <a href="mobile-layout.htm">convención de layout móvil</a>.</p>
+  </section>
+</main>
+</body>
+</html>
