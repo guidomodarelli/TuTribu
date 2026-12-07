@@ -170,7 +170,7 @@ describe("manage tribe invitations use cases", () => {
         },
         tribeSlug: "matematica-pro",
       })
-    ).resolves.toEqual({ status: TRIBE_INVITATION_STATUS.invalid });
+    ).resolves.toEqual({ status: TRIBE_INVITATION_STATUS.invalidReferralMetadata });
 
     expect(repository.create).not.toHaveBeenCalled();
   });
@@ -190,7 +190,7 @@ describe("manage tribe invitations use cases", () => {
         },
         tribeSlug: "matematica-pro",
       })
-    ).resolves.toEqual({ status: TRIBE_INVITATION_STATUS.invalid });
+    ).resolves.toEqual({ status: TRIBE_INVITATION_STATUS.invalidReferralMetadata });
 
     expect(repository.create).not.toHaveBeenCalled();
   });
@@ -207,7 +207,7 @@ describe("manage tribe invitations use cases", () => {
         subscriptionAssociation: undefined,
         tribeSlug: "matematica-pro",
       })
-    ).resolves.toEqual({ status: TRIBE_INVITATION_STATUS.invalid });
+    ).resolves.toEqual({ status: TRIBE_INVITATION_STATUS.invalidAssociation });
 
     await expect(
       useCase({
@@ -217,7 +217,7 @@ describe("manage tribe invitations use cases", () => {
         },
         tribeSlug: "matematica-pro",
       })
-    ).resolves.toEqual({ status: TRIBE_INVITATION_STATUS.invalid });
+    ).resolves.toEqual({ status: TRIBE_INVITATION_STATUS.invalidAssociation });
 
     expect(repository.create).not.toHaveBeenCalled();
   });

@@ -1,5 +1,6 @@
 
 import { TribeInvitationManagement } from "@/components/tribes/tribe-invitation-management";
+import { TRIBE_SUBSCRIPTION_PRICE_STATUS, TRIBE_SUBSCRIPTION_PRODUCT_KEY } from "@/src/modules/subscriptions/constants/subscriptions";
 import { resolvePublicAppBaseUrl } from "@/src/modules/shared/infrastructure/backend/public-app-base-url";
 import { ROUTES } from "@/src/constants/routes";
 import type { resolveVisibleTribePageAccess, TribeSlugPageProps } from "../tribe-page-access";
@@ -11,10 +12,6 @@ const INVITATION_MANAGEMENT_PAGE_LOG = {
   resolvePricesFailureMessage: "Failed to resolve tribe subscription prices",
 } as const;
 
-const INVITATION_PRICE_STATUS = {
-  active: "active",
-} as const;
-
 type TribeInvitationsPageAccess = Awaited<ReturnType<typeof resolveVisibleTribePageAccess>>;
 type TribeSubscriptionPrices = Awaited<
   ReturnType<TribeInvitationsPageAccess["modules"]["subscriptions"]["useCases"]["listTribeSubscriptionPrices"]>
@@ -23,7 +20,11 @@ type TribeSubscriptionPrices = Awaited<
 /** Active prices an invitation can link, as the management view shows them. */
 function toAvailablePrices(prices: TribeSubscriptionPrices) {
   return prices
-    .filter((price) => price.status === INVITATION_PRICE_STATUS.active)
+    .filter((price) =>
+      price.status === TRIBE_SUBSCRIPTION_PRICE_STATUS.active &&
+      (price.productKey ?? TRIBE_SUBSCRIPTION_PRODUCT_KEY.membership) ===
+        TRIBE_SUBSCRIPTION_PRODUCT_KEY.membership
+    )
     .map((price) => ({
       amountCents: price.amountCents,
       currency: price.currency,

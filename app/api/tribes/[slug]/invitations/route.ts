@@ -19,8 +19,10 @@ const INVITATION_ROUTE_LOG = {
 const INVITATION_ROUTE_RESPONSE = {
   createdMessage: "Link de invitación creado.",
   forbiddenMessage: "No tenés permisos para gestionar invitaciones.",
-  invalidInputMessage:
-    "Elegí a qué plan querés asociar este link de invitación.",
+  invalidAssociationMessage: "Elegí un plan válido en «Plan asociado».",
+  invalidInputMessage: "No pudimos validar la invitación. Revisá los datos e intentá de nuevo.",
+  invalidReferralMetadataMessage: "Revisá el canal, la campaña o el referente. Podés dejar esos datos vacíos.",
+  planUnavailableMessage: "Este plan ya no está disponible para invitaciones. Elegí otro plan asociado.",
   notFoundMessage: "No pudimos encontrar la tribu.",
   setupRequiredMessage:
     "Las invitaciones todavía no están configuradas. Aplicá la migración de base de datos y volvé a intentar.",
@@ -96,6 +98,21 @@ function createPostResultResponse(result: CreateTribeInvitationResult): Response
       return createRouteJsonResponse(
         { message: INVITATION_ROUTE_RESPONSE.invalidInputMessage },
         HTTP_STATUS.badRequest
+      );
+    case TRIBE_INVITATION_STATUS.invalidAssociation:
+      return createRouteJsonResponse(
+        { message: INVITATION_ROUTE_RESPONSE.invalidAssociationMessage },
+        HTTP_STATUS.badRequest
+      );
+    case TRIBE_INVITATION_STATUS.invalidReferralMetadata:
+      return createRouteJsonResponse(
+        { message: INVITATION_ROUTE_RESPONSE.invalidReferralMetadataMessage },
+        HTTP_STATUS.badRequest
+      );
+    case TRIBE_INVITATION_STATUS.planUnavailable:
+      return createRouteJsonResponse(
+        { message: INVITATION_ROUTE_RESPONSE.planUnavailableMessage },
+        HTTP_STATUS.conflict
       );
     case TRIBE_INVITATION_STATUS.notFound:
       return createRouteJsonResponse(

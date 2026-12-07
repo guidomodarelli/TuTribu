@@ -197,15 +197,17 @@ describe("Tribe invitation routes", () => {
     });
   });
 
-  it("returns invalid input when the subscription association is missing", async () => {
-    createTribeInvitation.mockResolvedValue({ status: "invalid" as const });
+  it.each([
+    ["invalid_association", "Elegí un plan válido en «Plan asociado».", 400],
+    ["invalid_referral_metadata", "Revisá el canal, la campaña o el referente. Podés dejar esos datos vacíos.", 400],
+    ["plan_unavailable", "Este plan ya no está disponible para invitaciones. Elegí otro plan asociado.", 409],
+  ] as const)("returns the reason for a rejected invitation: %s", async (code, message, httpStatus) => {
+    createTribeInvitation.mockResolvedValue({ status: code });
 
-    const response = await POST(buildRequest({}), buildTribeContext());
+    const response = await POST(buildRequest(VALID_CREATE_BODY), buildTribeContext());
 
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toEqual({
-      message: "Elegí a qué plan querés asociar este link de invitación.",
-    });
+    expect(response.status).toBe(httpStatus);
+    await expect(response.json()).resolves.toEqual({ message });
   });
 
   it("returns a specific setup message when invitation storage is not migrated", async () => {

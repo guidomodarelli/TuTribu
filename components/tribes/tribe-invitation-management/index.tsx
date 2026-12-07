@@ -13,6 +13,7 @@ import {
 import { AnimatePresence } from "motion/react";
 import { toast, Badge, Button, Dialog, DialogContent, DropdownMenu, Input, Select, type SelectOption, AnimatedCount, AnimatedListItem, PresenceSwap, SplitButton, copyTextToClipboard, cn, type SplitButtonAction  } from "@golfo/ui";
 
+import { HTTP_STATUS } from "@/app/api/route-http-status";
 import { BUENOS_AIRES_TIME_ZONE } from "@/src/constants/date-time";
 import {
   TRIBE_INVITATION_SUBSCRIPTION_ASSOCIATION_TYPE,
@@ -57,6 +58,7 @@ const INVITATION_MANAGEMENT_COPY = {
   channelLabel: "Canal",
   channelOtherLabel: "Otro",
   channelPlaceholder: "Elegí un canal...",
+  channelUnspecifiedLabel: "Sin especificar",
   channelTiktokLabel: "TikTok",
   channelWhatsappLabel: "WhatsApp",
   channelYoutubeLabel: "YouTube",
@@ -66,7 +68,7 @@ const INVITATION_MANAGEMENT_COPY = {
   copyButton: "Copiar link",
   createButton: "Crear link",
   createDialogDescription:
-    "Elegí a qué plan querés asociar este link antes de generarlo.",
+    "Elegí el plan asociado. Canal, campaña y referente son opcionales.",
   createDialogTitle: "Nuevo link de invitación",
   createdByFallback: "Otro miembro",
   description:
@@ -235,6 +237,12 @@ const INVITATION_CHANNEL_OPTIONS = [
   },
 ] as const;
 
+const UNSPECIFIED_CHANNEL = "unspecified";
+const REFERRAL_CHANNEL_OPTIONS = [
+  { label: INVITATION_MANAGEMENT_COPY.channelUnspecifiedLabel, value: UNSPECIFIED_CHANNEL },
+  ...INVITATION_CHANNEL_OPTIONS,
+] as const;
+
 const REFERRER_HANDLE_PATTERN = /^@?[A-Za-z0-9._-]+$/;
 
 const TRIAL_PERIOD_FORMAT = {
@@ -260,6 +268,12 @@ const INVITATION_REGION_PRESENCE_KEY = {
 /** Error whose message is safe to show: it comes from the invitations API or a Spanish fallback. */
 class InvitationRequestError extends Error {
   override name = "InvitationRequestError";
+  readonly status: number | undefined;
+
+  constructor(message: string, options?: ErrorOptions & { status?: number }) {
+    super(message, options);
+    this.status = options?.status;
+  }
 }
 
 type AvailablePriceOption = {
@@ -320,7 +334,7 @@ type ReferralMetadataFormState = {
 
 const EMPTY_REFERRAL_METADATA_FORM: ReferralMetadataFormState = {
   campaignName: "",
-  channel: INVITATION_CHANNEL.direct,
+  channel: "",
   referrerHandle: "",
 };
 
@@ -410,6 +424,12 @@ function resolveMutationErrorMessage(
     : fallbackMessage;
 }
 
+function getInvitationPlanError(error: unknown): string | undefined {
+  return error instanceof InvitationRequestError && error.status === HTTP_STATUS.conflict
+    ? error.message
+    : undefined;
+}
+
 /**
  * Replaces one invitation of the list with its updated version.
  * @param currentItems - Current invitations.
@@ -470,7 +490,8 @@ async function submitInvitationRequest(
 
   if (!response.ok) {
     throw new InvitationRequestError(
-      responseBody.message ?? fallbackErrorMessage
+      responseBody.message ?? fallbackErrorMessage,
+      { status: response.status }
     );
   }
 
@@ -712,6 +733,7 @@ function InvitationPlanValue({ description }: { description: PlanDescription }) 
 type PlanSelectorFieldProps = {
   availablePrices: AvailablePriceOption[];
   canManagePrices: boolean;
+  error?: string;
   inputId: string;
   onValueChange: (value: string) => void;
   value: string;
@@ -725,6 +747,7 @@ type PlanSelectorFieldProps = {
 function PlanSelectorField({
   availablePrices,
   canManagePrices,
+  error,
   inputId,
   onValueChange,
   value,
@@ -750,6 +773,7 @@ function PlanSelectorField({
 
   return (
     <Select
+      error={error}
       id={inputId}
       label={INVITATION_MANAGEMENT_COPY.planSelectorLabel}
       onValueChange={onValueChange}
@@ -788,11 +812,11 @@ function ReferralMetadataFields({
         id={channelInputId}
         label={INVITATION_MANAGEMENT_COPY.channelLabel}
         onValueChange={(value) => {
-          onChange({ ...formState, channel: value });
+          onChange({ ...formState, channel: value === UNSPECIFIED_CHANNEL ? "" : value });
         }}
-        options={INVITATION_CHANNEL_OPTIONS}
+        options={REFERRAL_CHANNEL_OPTIONS}
         placeholder={INVITATION_MANAGEMENT_COPY.channelPlaceholder}
-        value={formState.channel}
+        value={formState.channel || UNSPECIFIED_CHANNEL}
       />
       <Input
         error={errors.campaignName ?? undefined}
@@ -924,6 +948,26 @@ function prependInvitation(
   ];
 }
 
+/** Reports a created link and copies it when clipboard access survives the request. */
+async function notifyInvitationCreated(
+  response: InvitationResponse,
+  showCopyFeedback: (invitationId: string) => void
+) {
+  const isCopied = response.invitationUrl
+    ? await copyTextToClipboard(response.invitationUrl)
+    : false;
+
+  if (isCopied && response.invitation) {
+    showCopyFeedback(response.invitation.id);
+  }
+
+  toast.success(response.message ?? INVITATION_MANAGEMENT_COPY.createdMessage, {
+    description: isCopied
+      ? INVITATION_MANAGEMENT_COPY.createdCopiedDescription
+      : INVITATION_MANAGEMENT_COPY.createdNotCopiedDescription,
+  });
+}
+
 /**
  * State and submission of the create dialog. A created link is copied right
  * away when the browser still allows it.
@@ -937,6 +981,7 @@ function useCreateInvitationDialog({
 }: InvitationDialogOptions & { showCopyFeedback: (invitationId: string) => void }) {
   const [isOpen, setIsOpen] = useState(false);
   const [selectorValue, setSelectorValue] = useState<string>("");
+  const [planError, setPlanError] = useState<string>();
   const [referralMetadata, setReferralMetadata] =
     useState<ReferralMetadataFormState>(EMPTY_REFERRAL_METADATA_FORM);
   const inProgress = pendingInvitationId === CREATE_MUTATION_PENDING_KEY;
@@ -964,24 +1009,7 @@ function useCreateInvitationDialog({
       );
     }
 
-    // WebKit drops the user activation across the request, so copying can
-    // fail here; the new row keeps its own copy button as the fallback.
-    const isCopied = response.invitationUrl
-      ? await copyTextToClipboard(response.invitationUrl)
-      : false;
-
-    if (isCopied && createdInvitation) {
-      showCopyFeedback(createdInvitation.id);
-    }
-
-    toast.success(
-      response.message ?? INVITATION_MANAGEMENT_COPY.createdMessage,
-      {
-        description: isCopied
-          ? INVITATION_MANAGEMENT_COPY.createdCopiedDescription
-          : INVITATION_MANAGEMENT_COPY.createdNotCopiedDescription,
-      }
-    );
+    await notifyInvitationCreated(response, showCopyFeedback);
     setIsOpen(false);
     setSelectorValue("");
     setReferralMetadata(EMPTY_REFERRAL_METADATA_FORM);
@@ -1001,7 +1029,16 @@ function useCreateInvitationDialog({
     await runMutation(
       CREATE_MUTATION_PENDING_KEY,
       INVITATION_MANAGEMENT_COPY.fallbackCreateError,
-      () => createInvitation(subscriptionAssociation)
+      async () => {
+        setPlanError(undefined);
+        try {
+          await createInvitation(subscriptionAssociation);
+        } catch (error) {
+          const message = getInvitationPlanError(error);
+          if (!message) throw error;
+          setPlanError(message);
+        }
+      }
     );
   };
 
@@ -1013,12 +1050,18 @@ function useCreateInvitationDialog({
     setIsOpen(open);
 
     if (!open) {
+      setPlanError(undefined);
       setSelectorValue("");
       setReferralMetadata(EMPTY_REFERRAL_METADATA_FORM);
     }
   };
 
-  return { handleOpenChange, handleSubmit, inProgress, isOpen, referralMetadata, referralMetadataErrors, selectorValue, setIsOpen, setReferralMetadata, setSelectorValue };
+  const selectPlan = (value: string) => {
+    setSelectorValue(value);
+    setPlanError(undefined);
+  };
+
+  return { handleOpenChange, handleSubmit, inProgress, isOpen, planError, referralMetadata, referralMetadataErrors, selectorValue, setIsOpen, setReferralMetadata, selectPlan };
 }
 
 /** State and submission of the dialog that changes the plan of a link. */
@@ -1643,8 +1686,9 @@ function CreateInvitationDialog({
       <PlanSelectorField
         availablePrices={availablePrices}
         canManagePrices={canManagePrices}
+        error={dialog.planError}
         inputId={INVITATION_MANAGEMENT_DIALOG_INPUT_ID.createPlan}
-        onValueChange={dialog.setSelectorValue}
+        onValueChange={dialog.selectPlan}
         value={dialog.selectorValue}
       />
       <ReferralMetadataFields
