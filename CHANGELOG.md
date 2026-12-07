@@ -14,6 +14,7 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 ### Fixed
 
+- Al gestionar cursos, módulos o lecciones, TuTribu conserva el formulario o restaura el contenido si el servidor no confirma el guardado o la eliminación.
 - Al adjuntar documentos en Fogón o Cursos e imágenes en Fogón, TuTribu conserva el adjunto para reintentar si la subida no se pudo preparar.
 
 - En Fogón, una carga incompleta de reacciones o respuestas muestra un error. Si una respuesta recién publicada aparece durante la recarga, el hilo la muestra una sola vez.

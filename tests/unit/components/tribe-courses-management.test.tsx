@@ -365,7 +365,10 @@ describe("TribeCoursesManagement optimistic CRUD", () => {
     ).toBeInTheDocument();
   });
 
-  it("rolls back the optimistic module update when the server rejects it", async () => {
+  it.each([
+    { httpStatus: 500, body: { message: "Falló actualizar módulo." } },
+    { httpStatus: 200, body: { message: "Actualizado." } },
+  ])("rolls back the optimistic module update until the server confirms it ($httpStatus)", async ({ httpStatus, body }) => {
     const pending = createDeferredResponse();
     (global.fetch as Mock).mockReturnValueOnce(pending.promise);
 
@@ -393,7 +396,7 @@ describe("TribeCoursesManagement optimistic CRUD", () => {
 
     await act(async () => {
       pending.resolveWith(
-        buildJsonResponse(500, { message: "Falló actualizar módulo." })
+        buildJsonResponse(httpStatus, body)
       );
       await pending.promise;
     });
@@ -406,7 +409,11 @@ describe("TribeCoursesManagement optimistic CRUD", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("optimistically deletes a module and restores it on failure", async () => {
+  it.each([
+    { httpStatus: 500, body: { message: "Falló eliminar." } },
+    { httpStatus: 200, body: { message: "Eliminado." } },
+    { httpStatus: 200, body: { message: "Eliminado.", deletedId: "otro-módulo" } },
+  ])("restores a module when the server does not confirm its deletion ($httpStatus)", async ({ httpStatus, body }) => {
     const pending = createDeferredResponse();
     (global.fetch as Mock).mockReturnValueOnce(pending.promise);
     vi.spyOn(window, "confirm").mockReturnValue(true);
@@ -437,7 +444,7 @@ describe("TribeCoursesManagement optimistic CRUD", () => {
 
     await act(async () => {
       pending.resolveWith(
-        buildJsonResponse(500, { message: "Falló eliminar." })
+        buildJsonResponse(httpStatus, body)
       );
       await pending.promise;
     });
@@ -1268,6 +1275,30 @@ describe("TribeCoursesManagement optimistic CRUD", () => {
     expect(videoUrlInput).toHaveAttribute("aria-invalid", "true");
     expect(videoUrlInput).toHaveFocus();
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps a lesson draft open when the server does not confirm the edit", async () => {
+    (global.fetch as Mock).mockResolvedValueOnce(buildJsonResponse(200, { message: "Guardado." }));
+    const user = userEvent.setup();
+    render(
+      <TribeCoursesManagement
+        courseId="course-1"
+        courseTitle="Inversiones"
+        initialModules={seedModules}
+        tribeSlug={TRIBE_SLUG}
+      />
+    );
+
+    await user.click(within(screen.getByRole("group", {
+      name: "Acciones de la lección Lección intro",
+    })).getByRole("button", { name: "Editar" }));
+    const title = screen.getByDisplayValue("Lección intro");
+    await user.clear(title);
+    await user.type(title, "Lección revisada");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(screen.getByDisplayValue("Lección revisada")).toBeEnabled());
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled();
   });
 
   it("focuses the title when editing a lesson and returns focus to its edit button on cancel", async () => {

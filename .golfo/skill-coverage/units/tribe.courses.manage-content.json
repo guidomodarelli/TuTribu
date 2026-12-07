@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "id": "tribe.courses.manage-content",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Tribu",
+    "page": "Cursos",
+    "section": "Gestionar",
+    "subflow": "Crear, editar y eliminar cursos, módulos y lecciones"
+  },
+  "description": "Valida la entidad guardada o eliminada y revierte la vista optimista cuando falta confirmación.",
+  "routes": [
+    "/[slug]/cursos/gestionar"
+  ],
+  "entries": [
+    {
+      "path": "components/courses/tribe-courses-management/index.tsx",
+      "symbol": "TribeCoursesManagement"
+    },
+    {
+      "path": "components/courses/tribe-courses-catalog-management/index.tsx",
+      "symbol": "TribeCoursesCatalogManagement"
+    },
+    {
+      "path": "app/api/tribes/[slug]/courses/[courseId]/route.ts",
+      "symbol": "*"
+    },
+    {
+      "path": "app/api/tribes/[slug]/courses/modules/[moduleId]/route.ts",
+      "symbol": "*"
+    },
+    {
+      "path": "app/api/tribes/[slug]/courses/lessons/[lessonId]/route.ts",
+      "symbol": "*"
+    }
+  ],
+  "dependsOn": [
+    {
+      "path": "src/modules/courses/setup.ts",
+      "reason": "La ruta usa la raíz de composición de Cursos para gestionar el contenido.",
+      "role": "server",
+      "symbol": "buildCoursesModule"
+    },
+    {
+      "path": "src/modules/courses/infrastructure/repositories/postgres-course-repository.ts",
+      "reason": "Adaptador inyectado para guardar y eliminar cursos, módulos y lecciones.",
+      "role": "server",
+      "symbol": "PostgresCourseRepository"
+    },
+    {
+      "path": "src/modules/courses/infrastructure/repositories/r2-lesson-file-repository.ts",
+      "reason": "Adaptador inyectado para preparar y limpiar los archivos adjuntos de las lecciones.",
+      "role": "server",
+      "symbol": "R2LessonFileRepository"
+    },
+    {
+      "path": "src/modules/auth/setup.ts",
+      "reason": "Dependencia de autenticación inyectada por la raíz de composición.",
+      "role": "server",
+      "symbol": "buildAuthModule"
+    },
+    {
+      "path": "src/modules/auth/infrastructure/repositories/better-auth-session-repository.ts",
+      "reason": "Dependencia de autenticación inyectada por la raíz de composición.",
+      "role": "server",
+      "symbol": "BetterAuthSessionRepository"
+    },
+    {
+      "path": "src/modules/auth/infrastructure/composition/authenticated-account-provider.ts",
+      "reason": "Dependencia de autenticación inyectada por la raíz de composición.",
+      "role": "server",
+      "symbol": "createRequestAuthenticatedAccountProvider"
+    }
+  ],
+  "origin": "curated"
+}
