@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "id": "payments.mercado-pago.edit-account-label",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Pagos de la tribu",
+    "page": "Precios",
+    "section": "Cuenta de Mercado Pago",
+    "subflow": "Editar alias de cuenta"
+  },
+  "description": "Edita el alias en Precios y conserva el borrador mientras TuTribu no puede confirmar el guardado.",
+  "routes": [
+    "/[slug]/precios"
+  ],
+  "entries": [
+    {
+      "path": "components/subscriptions/tribe-subscription-price-management/index.tsx",
+      "symbol": "AccountAliasEditor"
+    },
+    {
+      "path": "components/subscriptions/tribe-subscription-price-management/index.tsx",
+      "symbol": "createAccountLabelHandlers"
+    },
+    {
+      "path": "lib/subscriptions/mercado-pago-account-label-api-client.ts",
+      "symbol": "updateMercadoPagoAccountLabelRequest"
+    },
+    {
+      "path": "app/api/trpc/[procedure]/route.ts",
+      "symbol": "POST"
+    }
+  ],
+  "dependsOn": [
+    {
+      "path": "src/modules/subscriptions/setup.ts",
+      "reason": "La ruta resuelve sus casos de uso desde la raíz de composición (boundary en config.json): se declara el módulo que usa.",
+      "role": "server",
+      "symbol": "buildSubscriptionsModule"
+    },
+    {
+      "path": "src/modules/auth/infrastructure/composition/authenticated-account-provider.ts",
+      "reason": "Adaptador inyectado por la raíz de composición (boundary): se declara explícito para que sus cambios invaliden la cobertura.",
+      "role": "server",
+      "symbol": "createRequestAuthenticatedAccountProvider"
+    },
+    {
+      "path": "src/modules/subscriptions/infrastructure/repositories/postgres-tribe-payment-integration-repository.ts",
+      "reason": "Adaptador inyectado por la raíz de composición (boundary): se declara explícito para que sus cambios invaliden la cobertura.",
+      "role": "server",
+      "symbol": "PostgresTribePaymentIntegrationRepository"
+    },
+    {
+      "path": "src/modules/auth/setup.ts",
+      "reason": "La ruta resuelve sus casos de uso desde la raíz de composición (boundary en config.json): se declara el módulo que usa.",
+      "role": "server",
+      "symbol": "buildAuthModule"
+    },
+    {
+      "path": "src/modules/auth/infrastructure/repositories/better-auth-session-repository.ts",
+      "reason": "Adaptador inyectado por la raíz de composición (boundary): se declara explícito para que sus cambios invaliden la cobertura.",
+      "role": "server",
+      "symbol": "BetterAuthSessionRepository"
+    }
+  ],
+  "origin": "curated"
+}

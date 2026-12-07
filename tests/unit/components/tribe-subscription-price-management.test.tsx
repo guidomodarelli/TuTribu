@@ -1528,18 +1528,15 @@ describe("TribeSubscriptionPriceManagement", () => {
     });
   });
 
+  const editableAccountId = "64d5f1f8-fb4f-4a64-bd12-1d5d1978af52";
+
   it("should update the selected Mercado Pago account label", async () => {
     const user = userEvent.setup();
-    global.fetch = vi.fn(async () => ({
-      json: async () => ({
-        account: {
-          ...mercadoPagoAccount,
-          accountLabel: "Cuenta de cursos",
-          providerAccountEmail: null,
-        },
+    global.fetch = vi.fn(async () => Response.json({
+      result: { data: {
+        account: { id: editableAccountId, accountLabel: "Cuenta de cursos" },
         message: "Alias actualizado.",
-      }),
-      ok: true,
+      } },
     })) as Mock;
 
     render(
@@ -1547,6 +1544,7 @@ describe("TribeSubscriptionPriceManagement", () => {
         availableMercadoPagoAccounts={[
           {
             ...mercadoPagoAccount,
+            id: editableAccountId,
             providerAccountEmail: null,
           },
         ]}
@@ -1568,29 +1566,58 @@ describe("TribeSubscriptionPriceManagement", () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        "/api/tribes/matematica-pro/subscriptions/mercado-pago-accounts/integration-1",
+        "/api/trpc/subscriptions.updateAccountLabel",
         expect.objectContaining({
           body: JSON.stringify({
             accountLabel: "Cuenta de cursos",
+            paymentIntegrationId: editableAccountId,
+            tribeSlug: "matematica-pro",
           }),
-          method: "PATCH",
+          method: "POST",
         })
       );
     });
   });
 
+  it.each([
+    { message: "Guardado." },
+    { account: { id: "another-account", accountLabel: "Cuenta de cursos" }, message: "Guardado." },
+  ])("should keep the edited alias when its save is not confirmed", async (payload) => {
+    const user = userEvent.setup();
+    global.fetch = vi.fn(async () => Response.json({ result: { data: payload } })) as Mock;
+    render(
+      <TribeSubscriptionPriceManagement
+        availableMercadoPagoAccounts={[{ ...mercadoPagoAccount, id: editableAccountId, providerAccountEmail: null }]}
+        freeJoinIsCurrent={false}
+        openFreeJoinEnabled={false}
+        canManagePrices
+        isMercadoPagoConnected
+        prices={[]}
+        statusMessage={null}
+        tribeSlug="matematica-pro"
+      />
+    );
+
+    const alias = screen.getByLabelText("Alias");
+    await user.clear(alias);
+    await user.type(alias, "Cuenta de cursos");
+    await user.click(screen.getByRole("button", { name: "Guardar alias" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+      "No pudimos confirmar el alias. Actualizá la pantalla para comprobarlo."
+    ));
+    expect(alias).toHaveValue("Cuenta de cursos");
+    expect(screen.getByRole("button", { name: "Guardar alias" })).toBeEnabled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it("should save the selected Mercado Pago account label with Enter without creating a price", async () => {
     const user = userEvent.setup();
-    global.fetch = vi.fn(async () => ({
-      json: async () => ({
-        account: {
-          ...mercadoPagoAccount,
-          accountLabel: "Cuenta de cursos",
-          providerAccountEmail: null,
-        },
+    global.fetch = vi.fn(async () => Response.json({
+      result: { data: {
+        account: { id: editableAccountId, accountLabel: "Cuenta de cursos" },
         message: "Alias actualizado.",
-      }),
-      ok: true,
+      } },
     })) as Mock;
 
     render(
@@ -1598,6 +1625,7 @@ describe("TribeSubscriptionPriceManagement", () => {
         availableMercadoPagoAccounts={[
           {
             ...mercadoPagoAccount,
+            id: editableAccountId,
             providerAccountEmail: null,
           },
         ]}
@@ -1621,12 +1649,14 @@ describe("TribeSubscriptionPriceManagement", () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        "/api/tribes/matematica-pro/subscriptions/mercado-pago-accounts/integration-1",
+        "/api/trpc/subscriptions.updateAccountLabel",
         expect.objectContaining({
           body: JSON.stringify({
             accountLabel: "Cuenta de cursos",
+            paymentIntegrationId: editableAccountId,
+            tribeSlug: "matematica-pro",
           }),
-          method: "PATCH",
+          method: "POST",
         })
       );
     });

@@ -14,6 +14,7 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 ### Fixed
 
+- En Precios, TuTribu conserva el alias que editaste si no puede confirmar el guardado de la cuenta de Mercado Pago.
 - En Invitaciones, el formulario conserva el plan o los datos de referido que estabas editando si TuTribu no puede confirmar el guardado.
 - Cuando TuTribu no puede confirmar una revocación, el link de invitación sigue visible en la lista.
 - En Eventos, los comentarios siguen visibles si TuTribu no puede confirmar que se eliminaron.

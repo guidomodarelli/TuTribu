@@ -38,6 +38,11 @@ import {
   tribeInvitationEditResponseSchema,
   tribeInvitationRevocationResponseSchema,
 } from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
+import { mercadoPagoAccountLabelResponseSchema } from "@/src/modules/subscriptions/application/results/mercado-pago-account-label-public-dto-schemas";
+import { MERCADO_PAGO_ACCOUNT_LABEL_COPY } from "@/src/modules/subscriptions/constants/mercado-pago-account-label";
+import { TRIBE_SUBSCRIPTION_PRICE_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
+import type { TribePaymentIntegrationResult } from "@/src/modules/subscriptions/domain/repositories/tribe-payment-integration-repository";
+import { updateMercadoPagoAccountLabelInputSchema } from "@/src/modules/subscriptions/infrastructure/api/mercado-pago-account-label-request-schema";
 import { resolvePublicAppBaseUrl } from "@/src/modules/shared/infrastructure/backend/public-app-base-url";
 import type { createRequestModules } from "@/src/modules/setup";
 
@@ -48,6 +53,7 @@ export type TrpcRequestContext = {
   channels: Pick<RequestModules["messages"]["useCases"], "createTribeChannel" | "updateTribeChannel" | "deleteTribeChannel">;
   originAllowed: boolean;
   revalidateChannels: (tribeSlug: string) => void;
+  subscriptions: Pick<RequestModules["subscriptions"]["useCases"], "updateTribePaymentIntegrationAccountLabel">;
   tribes: Pick<
     RequestModules["tribes"]["useCases"],
     | "createTribeInvitation"
@@ -147,15 +153,61 @@ function confirmInvitationEdit(
   return { invitation: result.invitation, message };
 }
 
+const MERCADO_PAGO_ACCOUNT_LABEL_PROCEDURE = "subscriptions.updateAccountLabel";
+const MERCADO_PAGO_ACCOUNT_LABEL_RPC_MESSAGE: Partial<Record<TRPCError["code"], string>> = {
+  BAD_REQUEST: MERCADO_PAGO_ACCOUNT_LABEL_COPY.invalidInput,
+  FORBIDDEN: MERCADO_PAGO_ACCOUNT_LABEL_COPY.forbidden,
+  INTERNAL_SERVER_ERROR: MERCADO_PAGO_ACCOUNT_LABEL_COPY.unexpected,
+  NOT_FOUND: MERCADO_PAGO_ACCOUNT_LABEL_COPY.notFound,
+  UNAUTHORIZED: MERCADO_PAGO_ACCOUNT_LABEL_COPY.unauthorized,
+};
+
+const ACCOUNT_LABEL_CONFIRMATION_MISSING = "account_label_confirmation_missing";
+type AccountLabelFailureCode =
+  | Exclude<TribePaymentIntegrationResult["status"], typeof TRIBE_SUBSCRIPTION_PRICE_STATUS.updated>
+  | typeof ACCOUNT_LABEL_CONFIRMATION_MISSING;
+
+/** Preserves the business outcome or a missing save confirmation for diagnostics. */
+class AccountLabelUpdateError extends Error {
+  override name = "AccountLabelUpdateError";
+
+  constructor(readonly code: AccountLabelFailureCode) {
+    super("Mercado Pago account label update was not confirmed");
+  }
+}
+
+const ACCOUNT_LABEL_RPC_FAILURE: Record<AccountLabelFailureCode, TRPCError["code"]> = {
+  [TRIBE_SUBSCRIPTION_PRICE_STATUS.connected]: "INTERNAL_SERVER_ERROR",
+  [TRIBE_SUBSCRIPTION_PRICE_STATUS.forbidden]: "FORBIDDEN",
+  [TRIBE_SUBSCRIPTION_PRICE_STATUS.invalidInput]: "BAD_REQUEST",
+  [TRIBE_SUBSCRIPTION_PRICE_STATUS.notFound]: "NOT_FOUND",
+  [ACCOUNT_LABEL_CONFIRMATION_MISSING]: "INTERNAL_SERVER_ERROR",
+};
+
+/** Maps the own use case to the alias confirmation advertised by the router. */
+function confirmAccountLabelUpdate(result: TribePaymentIntegrationResult) {
+  if (result.status === TRIBE_SUBSCRIPTION_PRICE_STATUS.updated && result.account) {
+    return { account: result.account, message: MERCADO_PAGO_ACCOUNT_LABEL_COPY.updated };
+  }
+
+  const reason = result.status === TRIBE_SUBSCRIPTION_PRICE_STATUS.updated
+    ? ACCOUNT_LABEL_CONFIRMATION_MISSING
+    : result.status;
+  throw new TRPCError({ code: ACCOUNT_LABEL_RPC_FAILURE[reason], cause: new AccountLabelUpdateError(reason) });
+}
+
 const trpc = initTRPC.context<TrpcRequestContext>().create({
   errorFormatter({ error, path, shape }) {
     const invitationMessage = path ? INVITATION_RPC_MESSAGES[path]?.[error.code] : undefined;
     const channelMessage = path?.startsWith(CHANNEL_PROCEDURE_PREFIX) && error.code === "UNAUTHORIZED"
       ? TRIBE_CHANNEL_UNAUTHORIZED_MESSAGE
       : undefined;
+    const accountLabelMessage = path === MERCADO_PAGO_ACCOUNT_LABEL_PROCEDURE
+      ? MERCADO_PAGO_ACCOUNT_LABEL_RPC_MESSAGE[error.code]
+      : undefined;
     const message = error.code === "NOT_FOUND" && path === "notifications.markRead"
       ? NOTIFICATION_ROUTE_RESPONSE.notificationNotFoundMessage
-      : invitationMessage ?? channelMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
+      : invitationMessage ?? channelMessage ?? accountLabelMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
 
     return {
       code: shape.code,
@@ -293,6 +345,14 @@ export const appRouter = trpc.router({
 
         return { unreadCount: result.unreadCount };
       }),
+  }),
+  subscriptions: trpc.router({
+    updateAccountLabel: memberMutation
+      .input(updateMercadoPagoAccountLabelInputSchema)
+      .output(mercadoPagoAccountLabelResponseSchema)
+      .mutation(async ({ ctx, input }) =>
+        confirmAccountLabelUpdate(await ctx.subscriptions.updateTribePaymentIntegrationAccountLabel(input))
+      ),
   }),
 });
 

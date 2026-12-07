@@ -36,6 +36,7 @@ function handleTrpcRequest(request: Request) {
         authenticated: Boolean(member),
         originAllowed: hasAllowedRequestOrigin(request),
         tribes: modules.tribes.useCases,
+        subscriptions: modules.subscriptions.useCases,
         notifications: modules.notifications.useCases,
         channels: modules.messages.useCases,
         revalidateChannels: revalidateTribeRoundCache,

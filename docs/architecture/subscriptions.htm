@@ -159,6 +159,7 @@ code{font-family:'DM Mono',monospace;background:#f0ede6;padding:1px 5px;border-r
   La pantalla de gestión <strong>no</strong> considera <code>Conectado</code> por la mera existencia de <code>tribe_payment_integrations</code>: el health check de Mercado Pago fuerza un refresh OAuth server-side y solo muestra <code>Conectado</code> si ese refresh persiste un token nuevo. Si falla o no hay <code>refresh_token</code>, muestra <code>Requiere reconexión</code>.
 </div>
 
+<p>Guardar el alias desde Precios llama a <code>subscriptions.updateAccountLabel</code> por tRPC. El procedimiento exige sesión, origen permitido y el permiso aplicado por el repositorio a la cuenta de la tribu. La respuesta incluye el identificador local y el alias confirmado. La pantalla solo modifica la cuenta seleccionada cuando coincide ese identificador. El <code>PATCH</code> de cuenta sigue disponible con su formato habitual.</p>
 <p>Cuando hay varias cuentas conectadas, las operaciones de planes y suscripciones resuelven el token desde la integración asociada al precio o a la suscripción local, <strong>no</strong> desde una cuenta global de la tribu. El <code>provider_account_id</code> identifica la cuenta de vendedor cuando Mercado Pago lo informa; la UI puede mostrar <code>provider_account_email</code> o, si no existe, el <code>account_label</code> editable de la integración.</p>
 </div>
 
