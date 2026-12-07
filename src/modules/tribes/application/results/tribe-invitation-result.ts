@@ -54,7 +54,10 @@ export type TribeInvitationCreationResult =
       status:
         | typeof TRIBE_INVITATION_STATUS.forbidden
         | typeof TRIBE_INVITATION_STATUS.invalid
+        | typeof TRIBE_INVITATION_STATUS.invalidAssociation
+        | typeof TRIBE_INVITATION_STATUS.invalidReferralMetadata
         | typeof TRIBE_INVITATION_STATUS.notFound
+        | typeof TRIBE_INVITATION_STATUS.planUnavailable
         | typeof TRIBE_INVITATION_STATUS.setupRequired;
     };
 

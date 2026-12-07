@@ -73,7 +73,7 @@ export function createTribeInvitation({
     );
 
     if (!subscriptionAssociation) {
-      return { status: TRIBE_INVITATION_STATUS.invalid } as const;
+      return { status: TRIBE_INVITATION_STATUS.invalidAssociation } as const;
     }
 
     const referralMetadata = parseTribeInvitationReferralMetadata({
@@ -83,7 +83,7 @@ export function createTribeInvitation({
     });
 
     if (!referralMetadata) {
-      return { status: TRIBE_INVITATION_STATUS.invalid } as const;
+      return { status: TRIBE_INVITATION_STATUS.invalidReferralMetadata } as const;
     }
 
     const invitationId = createInvitationId();
