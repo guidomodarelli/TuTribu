@@ -1,3 +1,4 @@
+import { LESSON_COMMENT_COPY } from "@/src/modules/courses/constants/lesson-comment-copy";
 import { readBodyField, readStringField } from "@/app/api/request-body-fields";
 
 export { readStringField };
@@ -46,15 +47,13 @@ export const COURSE_ROUTE_RESPONSE = {
   unexpectedUpdateMessage:
     "No pudimos actualizar el contenido. Intentá de nuevo.",
   updateSuccessMessage: "Contenido actualizado.",
-  commentCreatedMessage: "Comentario publicado.",
-  commentDeletedMessage: "Comentario eliminado.",
-  commentForbiddenMessage: "No podés comentar en esta lección.",
+  commentCreatedMessage: LESSON_COMMENT_COPY.published,
+  commentDeletedMessage: LESSON_COMMENT_COPY.removed,
+  commentForbiddenMessage: LESSON_COMMENT_COPY.forbidden,
   completionSavedMessage: "Progreso guardado.",
   completionForbiddenMessage: "No podés actualizar el progreso de esta lección.",
-  invalidCommentMessage:
-    "Escribí un comentario de hasta 2000 caracteres.",
-  unexpectedCommentMessage:
-    "No pudimos publicar el comentario. Intentá de nuevo.",
+  invalidCommentMessage: LESSON_COMMENT_COPY.invalid,
+  unexpectedCommentMessage: LESSON_COMMENT_COPY.unexpectedPublish,
   unexpectedCompletionMessage:
     "No pudimos guardar tu progreso. Intentá de nuevo.",
 } as const;

@@ -14,6 +14,13 @@ import {
 } from "react";
 import { toast, Avatar, Button, AnimatedListItem, Textarea } from "@golfo/ui";
 
+import {
+  createLessonCommentRequest,
+  LessonCommentRequestError,
+  listLessonCommentsRequest,
+  removeLessonCommentRequest,
+} from "@/lib/courses/lesson-comments-api-client";
+import { LESSON_COMMENT_COPY } from "@/src/modules/courses/constants/lesson-comment-copy";
 import { LESSON_COMMENT_CONTENT } from "@/src/modules/courses/constants/courses";
 import type { LessonCommentResult } from "@/src/modules/courses/application/results/course-results";
 import styles from "./styles.module.scss";
@@ -21,7 +28,6 @@ import styles from "./styles.module.scss";
 const COMMENTS_COPY = {
   deleteButton: "Eliminar comentario",
   deleteConfirm: "¿Eliminar este comentario?",
-  deleteError: "No pudimos eliminar el comentario. Intentá de nuevo.",
   emptyState: "Todavía no hay comentarios. Sé la primera persona en comentar.",
   heading: "Comentarios",
   loadError: "No pudimos cargar los comentarios.",
@@ -30,28 +36,6 @@ const COMMENTS_COPY = {
   retryButton: "Reintentar",
   submitButton: "Comentar",
   submittingButton: "Publicando…",
-  submitError: "No pudimos publicar el comentario. Intentá de nuevo.",
-  submitSuccess: "Comentario publicado.",
-} as const;
-
-const COMMENTS_API = {
-  apiTribesPrefix: "/api/tribes/",
-  commentsPrefix: "/courses/comments/",
-  lessonCommentsSuffix: "/comments",
-  lessonsPrefix: "/courses/lessons/",
-} as const;
-
-const HTTP_METHOD = {
-  delete: "DELETE",
-  post: "POST",
-} as const;
-
-const HTTP_HEADER_NAME = {
-  contentType: "Content-Type",
-} as const;
-
-const HTTP_CONTENT_TYPE = {
-  applicationJson: "application/json",
 } as const;
 
 const LOAD_STATUS = {
@@ -59,8 +43,6 @@ const LOAD_STATUS = {
   loaded: "loaded",
   loading: "loading",
 } as const;
-
-const ABORT_ERROR_NAME = "AbortError";
 
 /** Key that, combined with Ctrl or Cmd, publishes the draft from the textarea. */
 const SUBMIT_SHORTCUT_KEY = "Enter";
@@ -90,31 +72,6 @@ const COMMENT_DATE_FORMATTER = new Intl.DateTimeFormat("es-AR", {
   year: "numeric",
 });
 
-/**
- * Builds the endpoint that lists and creates comments of one lesson.
- *
- * @param tribeSlug - Tribe slug.
- * @param lessonId - Lesson identifier.
- * @returns Relative endpoint path.
- */
-function buildLessonCommentsApiUrl(
-  tribeSlug: string,
-  lessonId: string
-): string {
-  return `${COMMENTS_API.apiTribesPrefix}${tribeSlug}${COMMENTS_API.lessonsPrefix}${lessonId}${COMMENTS_API.lessonCommentsSuffix}`;
-}
-
-/**
- * Builds the endpoint of a single comment.
- *
- * @param tribeSlug - Tribe slug.
- * @param commentId - Comment identifier.
- * @returns Relative endpoint path.
- */
-function buildCommentApiUrl(tribeSlug: string, commentId: string): string {
-  return `${COMMENTS_API.apiTribesPrefix}${tribeSlug}${COMMENTS_API.commentsPrefix}${commentId}`;
-}
-
 function formatCommentDate(createdAt: string): string {
   const parsedDate = new Date(createdAt);
 
@@ -123,53 +80,6 @@ function formatCommentDate(createdAt: string): string {
   }
 
   return COMMENT_DATE_FORMATTER.format(parsedDate);
-}
-
-/**
- * Reads a response body as JSON; a body that is not JSON reads as `null`.
- * @param response - Response whose body has not been consumed yet.
- * @returns The parsed payload, still unvalidated.
- */
-async function readJsonPayload(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
-}
-
-function readCommentsFromResponse(payload: unknown): LessonCommentResult[] {
-  if (!payload || typeof payload !== "object") {
-    return [];
-  }
-
-  const candidate = (payload as { comments?: unknown }).comments;
-
-  return Array.isArray(candidate) ? (candidate as LessonCommentResult[]) : [];
-}
-
-function readCommentFromResponse(payload: unknown): LessonCommentResult | null {
-  if (!payload || typeof payload !== "object") {
-    return null;
-  }
-
-  const candidate = (payload as { comment?: unknown }).comment;
-
-  return candidate && typeof candidate === "object"
-    ? (candidate as LessonCommentResult)
-    : null;
-}
-
-async function readErrorMessage(
-  response: Response,
-  fallbackMessage: string
-): Promise<string> {
-  try {
-    const payload = (await response.json()) as { message?: string } | null;
-    return payload?.message ?? fallbackMessage;
-  } catch {
-    return fallbackMessage;
-  }
 }
 
 type LessonCommentsProps = {
@@ -197,29 +107,14 @@ function useLessonCommentsLoad(tribeSlug: string, lessonId: string) {
   useEffect(() => {
     const abortController = new AbortController();
 
-    fetch(buildLessonCommentsApiUrl(tribeSlug, lessonId), {
-      signal: abortController.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          setLoadStatus(LOAD_STATUS.error);
-          return;
-        }
-
-        const payload = await readJsonPayload(response);
-        // The body read swallows its own abort, so a superseded load must not overwrite the next one.
+    void listLessonCommentsRequest({ lessonId, tribeSlug }, abortController.signal)
+      .then(({ comments: loadedComments }) => {
         if (abortController.signal.aborted) return;
-        setComments(readCommentsFromResponse(payload));
+        setComments(loadedComments);
         setLoadStatus(LOAD_STATUS.loaded);
       })
-      .catch((error: unknown) => {
-        // Aborted requests are the expected cleanup path when the viewer
-        // switches lessons; anything else surfaces as a load error state.
-        if (error instanceof DOMException && error.name === ABORT_ERROR_NAME) {
-          return;
-        }
-
-        setLoadStatus(LOAD_STATUS.error);
+      .catch(() => {
+        if (!abortController.signal.aborted) setLoadStatus(LOAD_STATUS.error);
       });
 
     return () => abortController.abort();
@@ -268,35 +163,12 @@ function useCommentDraft({
     setIsSubmitting(true);
 
     try {
-      const response = await fetch(
-        buildLessonCommentsApiUrl(tribeSlug, lessonId),
-        {
-          body: JSON.stringify({ content }),
-          headers: {
-            [HTTP_HEADER_NAME.contentType]: HTTP_CONTENT_TYPE.applicationJson,
-          },
-          method: HTTP_METHOD.post,
-        }
-      );
-
-      if (!response.ok) {
-        toast.error(
-          await readErrorMessage(response, COMMENTS_COPY.submitError)
-        );
-        return;
-      }
-
-      const payload = await readJsonPayload(response);
-      const createdComment = readCommentFromResponse(payload);
-
-      if (createdComment) {
-        setComments((current) => [...current, createdComment]);
-      }
-
+      const response = await createLessonCommentRequest({ content, lessonId, tribeSlug });
+      setComments((current) => [...current, response.comment]);
       setDraftContent("");
-      toast.success(COMMENTS_COPY.submitSuccess);
-    } catch {
-      toast.error(COMMENTS_COPY.submitError);
+      toast.success(response.message);
+    } catch (error) {
+      toast.error(error instanceof LessonCommentRequestError ? error.message : LESSON_COMMENT_COPY.unexpectedPublish);
     } finally {
       isSubmittingRef.current = false;
       setIsSubmitting(false);
@@ -383,22 +255,15 @@ function useCommentDeletion({
     setDeletingCommentIds((current) => toggleDeletingComment(current, commentId, true));
 
     try {
-      const response = await fetch(buildCommentApiUrl(tribeSlug, commentId), {
-        method: HTTP_METHOD.delete,
-      });
-
-      if (!response.ok) {
-        toast.error(await readErrorMessage(response, COMMENTS_COPY.deleteError));
-        return;
-      }
+      await removeLessonCommentRequest({ commentId, tribeSlug });
 
       setComments((current) =>
         current.filter((comment) => comment.id !== commentId)
       );
       // The focused delete button leaves with its comment; keep focus in the thread.
       headingRef.current?.focus();
-    } catch {
-      toast.error(COMMENTS_COPY.deleteError);
+    } catch (error) {
+      toast.error(error instanceof LessonCommentRequestError ? error.message : LESSON_COMMENT_COPY.unexpectedRemoval);
     } finally {
       setDeletingCommentIds((current) => toggleDeletingComment(current, commentId, false));
     }

@@ -15,6 +15,18 @@ import type { MessageDeletionResult } from "@/src/modules/messages/application/r
 import { tribeMessageDeletionResponseSchema } from "@/src/modules/messages/application/results/tribe-message-deletion-public-dto-schema";
 import { TRIBE_MESSAGE_DELETION_COPY } from "@/src/modules/messages/constants/tribe-message-deletion";
 import { deleteTribeMessageInputSchema } from "@/src/modules/messages/infrastructure/api/schemas/delete-tribe-message-request-schema";
+import {
+  createdLessonCommentResponseSchema,
+  lessonCommentsResponseSchema,
+  removedLessonCommentResponseSchema,
+} from "@/src/modules/courses/application/results/lesson-comment-public-dto-schemas";
+import { COURSE_ENGAGEMENT_STATUS, COURSE_MUTATION_STATUS } from "@/src/modules/courses/constants/courses";
+import { LESSON_COMMENT_COPY } from "@/src/modules/courses/constants/lesson-comment-copy";
+import {
+  createLessonCommentInputSchema,
+  listLessonCommentsInputSchema,
+  removeLessonCommentInputSchema,
+} from "@/src/modules/courses/infrastructure/api/lesson-comment-request-schemas";
 import { z } from "zod";
 
 import { notificationInboxSchema, notificationMarkReadResponseSchema, notificationUnreadCountSchema } from "@/src/modules/notifications/application/results/notification-public-dto-schemas";
@@ -62,6 +74,7 @@ type RequestModules = Awaited<ReturnType<typeof createRequestModules>>;
 export type TrpcRequestContext = {
   authenticatedMemberId: string | null;
   channels: Pick<RequestModules["messages"]["useCases"], "createTribeChannel" | "updateTribeChannel" | "deleteTribeChannel">;
+  courses: Pick<RequestModules["courses"]["useCases"], "createLessonComment" | "deleteLessonComment" | "listLessonComments">;
   messages: Pick<RequestModules["messages"]["useCases"], "deleteTribeMessage">;
   originAllowed: boolean;
   revalidateTribeRound: (tribeSlug: string) => void;
@@ -326,6 +339,34 @@ function assertFreeEntryUpdated(result: TribeFreeJoinMutationResult) {
   }
 }
 
+const LESSON_COMMENTS_PROCEDURE_PREFIX = "courses.comments.";
+const LESSON_COMMENT_RPC_MESSAGES: Partial<Record<TRPCError["code"], string>> = {
+  BAD_REQUEST: LESSON_COMMENT_COPY.invalid,
+  FORBIDDEN: LESSON_COMMENT_COPY.forbidden,
+  NOT_FOUND: LESSON_COMMENT_COPY.notFound,
+  UNAUTHORIZED: LESSON_COMMENT_COPY.unauthorized,
+};
+const LESSON_COMMENT_RPC_REJECTIONS = {
+  [COURSE_MUTATION_STATUS.forbidden]: "FORBIDDEN",
+  [COURSE_MUTATION_STATUS.invalidInput]: "BAD_REQUEST",
+  [COURSE_MUTATION_STATUS.notFound]: "NOT_FOUND",
+} as const;
+
+type LessonCommentFailureCode = keyof typeof LESSON_COMMENT_RPC_REJECTIONS;
+
+/** The cause keeps the course discussion rejection available for diagnostics. */
+class LessonCommentError extends Error {
+  override name = "LessonCommentError";
+
+  constructor(readonly code: LessonCommentFailureCode) {
+    super("Lesson comment operation was rejected");
+  }
+}
+
+function rejectLessonComment(code: LessonCommentFailureCode): never {
+  throw new TRPCError({ code: LESSON_COMMENT_RPC_REJECTIONS[code], cause: new LessonCommentError(code) });
+}
+
 const trpc = initTRPC.context<TrpcRequestContext>().create({
   errorFormatter({ error, path, shape }) {
     const invitationMessage = path ? INVITATION_RPC_MESSAGES[path]?.[error.code] : undefined;
@@ -336,9 +377,12 @@ const trpc = initTRPC.context<TrpcRequestContext>().create({
       ? REMOVE_TRIBE_MESSAGE_RPC_MESSAGE[error.code]
       : undefined;
     const subscriptionMessage = path ? SUBSCRIPTION_RPC_MESSAGES[path]?.[error.code] : undefined;
+    const lessonCommentMessage = path?.startsWith(LESSON_COMMENTS_PROCEDURE_PREFIX)
+      ? LESSON_COMMENT_RPC_MESSAGES[error.code]
+      : undefined;
     const message = error.code === "NOT_FOUND" && path === "notifications.markRead"
       ? NOTIFICATION_ROUTE_RESPONSE.notificationNotFoundMessage
-      : invitationMessage ?? channelMessage ?? subscriptionMessage ?? messageRemovalCopy ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
+      : invitationMessage ?? channelMessage ?? subscriptionMessage ?? messageRemovalCopy ?? lessonCommentMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
 
     return {
       code: shape.code,
@@ -391,6 +435,34 @@ export const appRouter = trpc.router({
         }
         return { ...result, message: TRIBE_CHANNEL_MUTATION_MESSAGE[result.status] };
       }),
+  }),
+  courses: trpc.router({
+    comments: trpc.router({
+      list: memberProcedure
+        .input(listLessonCommentsInputSchema)
+        .output(lessonCommentsResponseSchema)
+        .query(async ({ ctx, input }) => {
+          const result = await ctx.courses.listLessonComments(input);
+          if (result.status !== COURSE_ENGAGEMENT_STATUS.ok) rejectLessonComment(result.status);
+          return { comments: result.comments };
+        }),
+      create: memberMutation
+        .input(createLessonCommentInputSchema)
+        .output(createdLessonCommentResponseSchema)
+        .mutation(async ({ ctx, input }) => {
+          const result = await ctx.courses.createLessonComment(input);
+          if (result.status !== COURSE_MUTATION_STATUS.created) rejectLessonComment(result.status);
+          return { comment: result.comment, message: LESSON_COMMENT_COPY.published };
+        }),
+      remove: memberMutation
+        .input(removeLessonCommentInputSchema)
+        .output(removedLessonCommentResponseSchema)
+        .mutation(async ({ ctx, input }) => {
+          const result = await ctx.courses.deleteLessonComment(input);
+          if (result.status !== COURSE_MUTATION_STATUS.deleted) rejectLessonComment(result.status);
+          return { commentId: input.commentId, message: LESSON_COMMENT_COPY.removed };
+        }),
+    }),
   }),
   invitations: trpc.router({
     create: memberMutation
