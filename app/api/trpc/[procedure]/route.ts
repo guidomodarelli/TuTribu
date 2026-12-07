@@ -33,13 +33,14 @@ function handleTrpcRequest(request: Request) {
       const member = await modules.auth.useCases.getAuthenticatedMember();
 
       return {
-        authenticated: Boolean(member),
+        authenticatedMemberId: member?.id ?? null,
         originAllowed: hasAllowedRequestOrigin(request),
         tribes: modules.tribes.useCases,
         subscriptions: modules.subscriptions.useCases,
         notifications: modules.notifications.useCases,
         channels: modules.messages.useCases,
-        revalidateChannels: revalidateTribeRoundCache,
+        messages: modules.messages.useCases,
+        revalidateTribeRound: revalidateTribeRoundCache,
       };
     },
     onError({ error, path }) {

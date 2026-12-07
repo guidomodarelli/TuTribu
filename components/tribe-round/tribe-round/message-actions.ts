@@ -3,11 +3,12 @@
  */
 import type { KeyboardEvent, MouseEvent, SubmitEvent } from "react";
 import { type PaginationClickEvent, toast } from "@golfo/ui";
+import { DeleteMessageRequestError, deleteTribeMessageRequest } from "@/lib/messages/tribe-message-deletion-api-client";
+import { TRIBE_MESSAGE_DELETION_COPY } from "@/src/modules/messages/constants/tribe-message-deletion";
 import { isInPageLinkClick } from "@/lib/plain-link-click";
 import { MESSAGE_MEDIA_KIND } from "@/src/modules/messages/constants/message-round";
 import type { TribeRoundMessageResult, TribeRoundReplyResult, TribeRoundResult } from "@/src/modules/messages/application/results/tribe-round-result";
 import {
-  type ApiErrorResponse,
   appendOptimisticReply,
   buildEditableVideoUrl,
   buildOptimisticReply,
@@ -399,15 +400,20 @@ export const openEditMessageDialog = (controller: TribeRoundController, message:
 };
 
 const handleDeleteMessage = async (controller: TribeRoundController, message: TribeRoundMessageResult) => {
+  if (controller.isBusy) {
+    return false;
+  }
+
+  const actionToken = controller.currentActionTokenRef.current + 1;
+  const actionTribeSlug = controller.tribeSlug;
+  controller.currentActionTokenRef.current = actionToken;
   controller.setPendingActionId(message.id);
 
   try {
-    const response = await submitJsonRequest<ApiErrorResponse>(
-      TRIBE_ROUND_ENDPOINT.messageItem(controller.tribeSlug, message.id),
-      undefined,
-      undefined,
-      TRIBE_ROUND_FORM.deleteMethod
-    );
+    const response = await deleteTribeMessageRequest({ messageId: message.id, tribeSlug: actionTribeSlug });
+    if (!isCurrentAction(controller, actionToken, actionTribeSlug)) {
+      return false;
+    }
 
     controller.setMessages((currentMessages) =>
       currentMessages.filter((currentMessage) => currentMessage.id !== message.id)
@@ -416,15 +422,19 @@ const handleDeleteMessage = async (controller: TribeRoundController, message: Tr
       controller.setIsMessageDetailsOpen(false);
       controller.setSelectedMessageId(null);
     }
-    toast.success(response.message ?? TRIBE_ROUND_COPY.messageDeleteSuccess);
+    toast.success(response.message);
     return true;
   } catch (error) {
-    toast.error(
-      error instanceof Error ? error.message : TRIBE_ROUND_COPY.messageDeleteError
-    );
+    if (isCurrentAction(controller, actionToken, actionTribeSlug)) {
+      toast.error(
+        error instanceof DeleteMessageRequestError ? error.message : TRIBE_MESSAGE_DELETION_COPY.unexpected
+      );
+    }
     return false;
   } finally {
-    controller.setPendingActionId(null);
+    if (isCurrentAction(controller, actionToken, actionTribeSlug)) {
+      controller.setPendingActionId(null);
+    }
   }
 };
 

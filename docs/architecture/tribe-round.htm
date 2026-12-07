@@ -79,5 +79,6 @@ code{font-family:'DM Mono',monospace;background:#f0ede6;padding:1px 5px;border-r
 </div>
 
 <p>Las operaciones de creación y edición de canales validan el canal guardado con el mismo esquema público del Fogón. El editor usa los procedimientos internos `channels.create`, `channels.update` y `channels.remove` de tRPC. Las rutas HTTP anteriores se mantienen para clientes existentes. El cliente comprueba la confirmación del servidor antes de cambiar el listado o confirmar un borrado, y bloquea la eliminación si solo queda un canal.</p>
+<p>El Fogón elimina publicaciones con <code>messages.remove</code>. El servidor toma el integrante de la sesión y conserva la autorización del caso de uso de mensajes. Solo responde con el identificador del mensaje tras confirmar su eliminación. La interfaz compara ese identificador antes de retirar el mensaje del Fogón. El endpoint HTTP de borrado conserva su formato.</p>
 </body>
 </html>

@@ -14,6 +14,7 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 ### Fixed
 
+- En Fogón, un mensaje queda visible si TuTribu no puede confirmar su eliminación.
 - En Precios, marcar un precio de academia como actual conserva la entrada gratuita. Si no se puede confirmar el guardado, TuTribu mantiene la opción que mostraba.
 - En Precios, TuTribu conserva el alias que editaste si no puede confirmar el guardado de la cuenta de Mercado Pago.
 - En Invitaciones, el formulario conserva el plan o los datos de referido que estabas editando si TuTribu no puede confirmar el guardado.

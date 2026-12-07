@@ -3,6 +3,7 @@ import {
   MESSAGE_MEDIA_KIND,
   MESSAGE_MUTATION_STATUS,
 } from "@/src/modules/messages/constants/message-round";
+import { TRIBE_MESSAGE_DELETION_COPY } from "@/src/modules/messages/constants/tribe-message-deletion";
 import type {
   MessageFileDraftCommand,
   MessageMediaDraftCommand,
@@ -24,14 +25,6 @@ const DELETE_MESSAGE_ROUTE_LOG = {
   deleteFailureMessage: "Tribe message deletion failed",
   feature: "messages",
   operation: "delete-tribe-message",
-} as const;
-
-const DELETE_MESSAGE_ROUTE_RESPONSE = {
-  forbiddenMessage: "No tenes permisos para eliminar este mensaje.",
-  notFoundMessage: "No pudimos encontrar el mensaje.",
-  successMessage: "Mensaje eliminado.",
-  unexpectedMessage: "No pudimos eliminar el mensaje. Intentalo de nuevo.",
-  unauthorizedMessage: "Inicia sesion para eliminar mensajes.",
 } as const;
 
 const UPDATE_MESSAGE_ROUTE_LOG = {
@@ -253,7 +246,7 @@ function readUpdateMessagePayload(
 const MEMBER_ROUTE_SCOPE = {
   feature: DELETE_MESSAGE_ROUTE_LOG.feature,
   operation: DELETE_MESSAGE_ROUTE_LOG.operation,
-  unauthorizedMessage: DELETE_MESSAGE_ROUTE_RESPONSE.unauthorizedMessage,
+  unauthorizedMessage: TRIBE_MESSAGE_DELETION_COPY.unauthorized,
 } as const;
 
 export async function DELETE(
@@ -268,12 +261,12 @@ export async function DELETE(
     {
       logMessage: DELETE_MESSAGE_ROUTE_LOG.deleteFailureMessage,
       metadata: { messageId, slug },
-      responseMessage: DELETE_MESSAGE_ROUTE_RESPONSE.unexpectedMessage,
+      responseMessage: TRIBE_MESSAGE_DELETION_COPY.unexpected,
     },
     async ({ member, modules }) => {
       if (!isUuidRouteParam(messageId)) {
         return createRouteJsonResponse(
-          { message: DELETE_MESSAGE_ROUTE_RESPONSE.notFoundMessage },
+          { message: TRIBE_MESSAGE_DELETION_COPY.notFound },
           HTTP_STATUS.notFound
         );
       }
@@ -289,18 +282,18 @@ export async function DELETE(
           revalidateTribeRoundCache(slug);
 
           return createRouteJsonResponse(
-            { message: DELETE_MESSAGE_ROUTE_RESPONSE.successMessage },
+            { message: TRIBE_MESSAGE_DELETION_COPY.deleted },
             HTTP_STATUS.ok
           );
         case MESSAGE_MUTATION_STATUS.notFound:
           return createRouteJsonResponse(
-            { message: DELETE_MESSAGE_ROUTE_RESPONSE.notFoundMessage },
+            { message: TRIBE_MESSAGE_DELETION_COPY.notFound },
             HTTP_STATUS.notFound
           );
         case MESSAGE_MUTATION_STATUS.forbidden:
         default:
           return createRouteJsonResponse(
-            { message: DELETE_MESSAGE_ROUTE_RESPONSE.forbiddenMessage },
+            { message: TRIBE_MESSAGE_DELETION_COPY.forbidden },
             HTTP_STATUS.forbidden
           );
       }
