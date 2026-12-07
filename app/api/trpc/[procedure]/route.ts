@@ -40,6 +40,7 @@ function handleTrpcRequest(request: Request) {
         subscriptions: modules.subscriptions.useCases,
         notifications: modules.notifications.useCases,
         channels: modules.messages.useCases,
+        courses: modules.courses.useCases,
         messages: modules.messages.useCases,
         revalidateTribeRound: revalidateTribeRoundCache,
         revalidateStoryAbout: revalidateTribeStoryAboutCache,

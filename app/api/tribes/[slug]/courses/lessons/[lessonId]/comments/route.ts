@@ -1,3 +1,4 @@
+import { createdLessonCommentResponseSchema, lessonCommentsResponseSchema } from "@/src/modules/courses/application/results/lesson-comment-public-dto-schemas";
 import { COURSE_MUTATION_STATUS } from "@/src/modules/courses/constants/courses";
 import {
   COURSE_ROUTE_FIELD,
@@ -48,7 +49,7 @@ export async function GET(request: Request, context: LessonCommentsRouteContext)
       });
 
       if (result.status === COMMENT_LIST_STATUS.ok) {
-        return createJsonResponse({ comments: result.comments }, HTTP_STATUS.ok);
+        return createJsonResponse(lessonCommentsResponseSchema.parse({ comments: result.comments }), HTTP_STATUS.ok);
       }
 
       return mapCourseAccessStatusResponse(
@@ -85,10 +86,10 @@ export async function POST(request: Request, context: LessonCommentsRouteContext
 
       if (result.status === COMMENT_CREATION_STATUS.created) {
         return createJsonResponse(
-          {
+          createdLessonCommentResponseSchema.parse({
             comment: result.comment,
             message: COURSE_ROUTE_RESPONSE.commentCreatedMessage,
-          },
+          }),
           HTTP_STATUS.created
         );
       }
