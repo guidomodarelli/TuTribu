@@ -32,11 +32,11 @@ describe("an original inbox preceding an own admission action", () => {
     expect(originalSignal?.aborted).toBe(true);
     await act(async () => result.current.center.refreshList());
     expect(fetchOwn).toHaveBeenCalledTimes(2);
-    await act(async () => previous.resolve(Response.json(original)));
+    await act(async () => previous.resolve(Response.json({ result: { data: original } })));
     expect(result.current.center.notifications).toEqual([]);
-    await act(async () => current.resolve(Response.json(updated)));
+    await act(async () => current.resolve(Response.json({ result: { data: updated } })));
     expect(result.current.center.notifications).toEqual(updated.notifications);
     expect(result.current.center.unreadCount).toBe(1);
-    expect(fetchOwn.mock.calls.map(([input]) => String(input))).toEqual(["/api/notifications", "/api/notifications"]);
+    expect(fetchOwn.mock.calls.map(([input]) => String(input))).toEqual(["/api/trpc/notifications.inbox", "/api/trpc/notifications.inbox"]);
   });
 });

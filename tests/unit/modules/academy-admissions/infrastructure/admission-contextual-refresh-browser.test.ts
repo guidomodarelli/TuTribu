@@ -75,7 +75,7 @@ describe.skipIf(process.env.RUN_ADMISSION_SQL_TESTS !== "1" || process.env.RUN_A
               const path = new URL(request.url()).pathname;
               if (request.isNavigationRequest() && request.resourceType() === "document") documents.push("document");
               if (request.method() === "GET") {
-                if (path === "/api/notifications") reads.push("inbox");
+                if (path === "/api/trpc/notifications.inbox") reads.push("inbox");
                 else if (path === "/api/trpc/notifications.unreadCount") {
                   reads.push("count");
                   const observation = { sequence: ++networkSequence, startedAtMs: performance.now(), responseSucceeded: false };
@@ -130,7 +130,7 @@ describe.skipIf(process.env.RUN_ADMISSION_SQL_TESTS !== "1" || process.env.RUN_A
             expect(writes).toHaveLength(0);
             if (scenario.name === "chromium" && scenario.width === 1280) await captureAdmissionReview(page, "admission-refreshed-notices", [secret, applicant.email, applicant.sessionToken], VALIDATION.noticeCaptureFile, { selector: '[aria-labelledby="notification-panel-title"]' });
             stage = "fail_one_current_inbox_read";
-            await page.route("**/api/notifications", (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "dependency_unavailable", message: "No pudimos consultar tus avisos." } }) }), { times: 1 });
+            await page.route("**/api/trpc/notifications.inbox", (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: -32603, data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 503 }, message: "No pudimos consultar tus avisos." } }) }), { times: 1 });
             await expectBrowser(page.getByRole("alert").filter({ hasText: VALIDATION.transientWarning })).toBeVisible();
             await expectBrowser(notice).toBeVisible();
             if (scenario.name === "chromium" && scenario.width === 1280) await captureAdmissionReview(page, "admission-notice-refresh-warning", [secret, applicant.email, applicant.sessionToken], VALIDATION.noticeCaptureFile, { selector: '[aria-labelledby="notification-panel-title"]' });
@@ -147,7 +147,7 @@ describe.skipIf(process.env.RUN_ADMISSION_SQL_TESTS !== "1" || process.env.RUN_A
                 const path = new URL(request.url()).pathname;
                 if (request.method() !== "GET") return;
                 if (path.includes("/admissions/requests")) focusReads.push("review");
-                else if (path === "/api/notifications" || path === "/api/trpc/notifications.unreadCount") focusReads.push("notifications");
+                else if (path === "/api/trpc/notifications.inbox" || path === "/api/trpc/notifications.unreadCount") focusReads.push("notifications");
               });
               await expectBrowser(scope.frame.getByRole("button", { name: ADMISSION_REVIEW_UI_COPY.read, exact: true })).toBeEnabled();
               await scope.focusApplication();

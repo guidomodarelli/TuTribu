@@ -4,6 +4,7 @@
  * @module tribe-prices-page
  */
 
+import { MERCADO_PAGO_OAUTH_RETURN_STATUS } from "@/src/modules/subscriptions/constants/mercado-pago";
 import { notFound } from "next/navigation";
 
 import { TribeSubscriptionPriceManagement } from "@/components/subscriptions/tribe-subscription-price-management";
@@ -38,6 +39,10 @@ const PRICE_PAGE_STATUS_ORIGIN = {
 } as const;
 
 const PRICE_PAGE_STATUS_MESSAGE = {
+  authorizationDeclined:
+    "La autorización de Mercado Pago se canceló. Podés volver a conectar la cuenta cuando quieras.",
+  authorizationFailed:
+    "No pudimos completar la conexión con Mercado Pago. Volvé a iniciar la autorización desde Precios.",
   connected: "Mercado Pago quedó conectado.",
   setupRequired:
     "Falta configurar la aplicación OAuth de Mercado Pago en el entorno.",
@@ -61,6 +66,14 @@ function resolveStatusMessage(status: string | null): string | null {
 
   if (status === TRIBE_SUBSCRIPTION_PRICE_STATUS.setupRequired) {
     return PRICE_PAGE_STATUS_MESSAGE.setupRequired;
+  }
+
+  if (status === MERCADO_PAGO_OAUTH_RETURN_STATUS.authorizationDeclined) {
+    return PRICE_PAGE_STATUS_MESSAGE.authorizationDeclined;
+  }
+
+  if (status === MERCADO_PAGO_OAUTH_RETURN_STATUS.authorizationFailed) {
+    return PRICE_PAGE_STATUS_MESSAGE.authorizationFailed;
   }
 
   return null;
@@ -211,9 +224,7 @@ export default async function TribePricesPage({
 
   await requireActiveTribeMembership(modules, tribe.slug);
 
-  const shouldAutoConnectMercadoPago =
-    status !== TRIBE_SUBSCRIPTION_PRICE_STATUS.connected &&
-    status !== TRIBE_SUBSCRIPTION_PRICE_STATUS.setupRequired;
+  const shouldAutoConnectMercadoPago = queryStatusMessage === null;
   const priceList = await loadPriceList(access, {
     isLeader: currentMembership.role === PRICE_ADMIN_ROLE.leader,
     shouldAutoConnectMercadoPago,

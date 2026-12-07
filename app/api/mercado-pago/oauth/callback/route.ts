@@ -7,19 +7,24 @@
 import { redirect } from "next/navigation";
 
 import { ROUTES } from "@/src/constants/routes";
+import { MERCADO_PAGO_OAUTH_RETURN_STATUS } from "@/src/modules/subscriptions/constants/mercado-pago";
 import { TRIBE_SUBSCRIPTION_PRICE_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import { verifyMercadoPagoOAuthState } from "@/src/modules/subscriptions/infrastructure/mercado-pago/mercado-pago-oauth-state";
-import { exchangeMercadoPagoAuthorizationCode } from "@/src/modules/subscriptions/infrastructure/mercado-pago/mercado-pago-subscription-gateway";
+import { exchangeMercadoPagoAuthorizationCode, MercadoPagoConfigurationError } from "@/src/modules/subscriptions/infrastructure/mercado-pago/mercado-pago-subscription-gateway";
 import { createRequestModules } from "@/src/modules/setup";
+import { summarizeErrorCauses } from "@/src/modules/shared/infrastructure/observability/error-cause-summary";
 import { resolveRequestContext } from "@/src/modules/shared/infrastructure/observability/request-context";
 import { createServerLogger } from "@/src/modules/shared/infrastructure/observability/server-logger";
 
 const OAUTH_CALLBACK_QUERY = {
   code: "code",
+  error: "error",
   state: "state",
   status: "status",
   statusOrigin: "statusOrigin",
 } as const;
+
+const OAUTH_ACCESS_DENIED = "access_denied";
 
 const OAUTH_REDIRECT = {
   querySeparator: "?",
@@ -70,18 +75,22 @@ export async function GET(request: Request) {
     requestId,
   });
   const code = requestUrl.searchParams.get(OAUTH_CALLBACK_QUERY.code);
+  const providerError = requestUrl.searchParams.get(OAUTH_CALLBACK_QUERY.error);
   const verifiedState = verifyMercadoPagoOAuthState(
     requestUrl.searchParams.get(OAUTH_CALLBACK_QUERY.state)
   );
   const modules = await createRequestModules();
   const authenticatedMember = await modules.auth.useCases.getAuthenticatedMember();
 
-  if (
-    !code ||
-    !verifiedState ||
-    authenticatedMember?.id !== verifiedState.memberId
-  ) {
+  if (!verifiedState || authenticatedMember?.id !== verifiedState.memberId) {
     redirect(ROUTES.home);
+  }
+
+  if (!code || providerError) {
+    const status = providerError === OAUTH_ACCESS_DENIED
+      ? MERCADO_PAGO_OAUTH_RETURN_STATUS.authorizationDeclined
+      : MERCADO_PAGO_OAUTH_RETURN_STATUS.authorizationFailed;
+    redirect(buildPricesRedirect(verifiedState.tribeSlug, status, OAUTH_REDIRECT.statusOriginValue));
   }
 
   let result: Awaited<
@@ -101,8 +110,8 @@ export async function GET(request: Request) {
   } catch (error) {
     logger.error({
       message: OAUTH_CALLBACK_LOG.exchangeFailureMessage,
-      error,
       metadata: {
+        causes: summarizeErrorCauses(error),
         requestId,
         tribeSlug: verifiedState.tribeSlug,
         viewerId: authenticatedMember.id,
@@ -112,7 +121,9 @@ export async function GET(request: Request) {
     redirect(
       buildPricesRedirect(
         verifiedState.tribeSlug,
-        TRIBE_SUBSCRIPTION_PRICE_STATUS.setupRequired,
+        error instanceof MercadoPagoConfigurationError
+          ? TRIBE_SUBSCRIPTION_PRICE_STATUS.setupRequired
+          : MERCADO_PAGO_OAUTH_RETURN_STATUS.authorizationFailed,
         OAUTH_REDIRECT.statusOriginValue
       )
     );
@@ -123,7 +134,8 @@ export async function GET(request: Request) {
       verifiedState.tribeSlug,
       result.status === TRIBE_SUBSCRIPTION_PRICE_STATUS.connected
         ? TRIBE_SUBSCRIPTION_PRICE_STATUS.connected
-        : result.status
+        : MERCADO_PAGO_OAUTH_RETURN_STATUS.authorizationFailed,
+      OAUTH_REDIRECT.statusOriginValue
     )
   );
 }
