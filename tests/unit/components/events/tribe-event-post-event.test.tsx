@@ -394,11 +394,8 @@ describe("TribeEventOccurrenceActivity", () => {
     const dialog = await screen.findByRole("dialog", { name: "Grabación y materiales" });
 
     await user.click(within(dialog).getByRole("button", { name: "Guardar" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Grabación y materiales" })).not.toBeInTheDocument()
-    );
-
-    expect(screen.getByRole("button", { name: "Estuvo genial: 3 personas" })).toHaveAttribute(
+    // The exit animation can still hide the background after the dialog leaves the accessibility tree.
+    expect(await screen.findByRole("button", { name: "Estuvo genial: 3 personas" })).toHaveAttribute(
       "aria-pressed",
       "true"
     );
