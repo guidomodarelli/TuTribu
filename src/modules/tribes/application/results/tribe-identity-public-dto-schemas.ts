@@ -5,7 +5,7 @@ import type { TribeIdentityResult } from "./tribe-identity-result";
 /** URL schemes allowed for images displayed by the application. */
 export const tribeIdentityImageUrlSchema = z.url({ protocol: /^https?$/ });
 
-export const tribeIdentityDtoSchema = z.object({
+const tribeIdentityDtoSchema = z.object({
   coverUrl: tribeIdentityImageUrlSchema.nullable(),
   logoUrl: tribeIdentityImageUrlSchema.nullable(),
 }) satisfies z.ZodType<TribeIdentityResult>;
