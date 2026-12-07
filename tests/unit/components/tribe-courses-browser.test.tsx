@@ -23,6 +23,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+import { courseBrowserResponse } from "@/tests/support/course-browser-http";
+
 const TRIBE_SLUG = "matematica-pro";
 const CATALOG_PATH = `/${TRIBE_SLUG}/cursos`;
 /** Rendered once the lesson comments request settles, so each test ends after that state update. */
@@ -88,13 +90,6 @@ function buildCourses(): CourseWithModulesResult[] {
   ];
 }
 
-function buildJsonResponse(body: unknown): Response {
-  return {
-    json: async () => body,
-    ok: true,
-    status: 200,
-  } as Response;
-}
 
 function renderBrowser({
   initialCourseId = null,
@@ -154,9 +149,7 @@ function getCourseCard(courseTitle: string): HTMLElement {
 describe("TribeCoursesBrowser", () => {
   beforeEach(() => {
     window.history.replaceState(null, "", CATALOG_PATH);
-    global.fetch = vi.fn(async () =>
-      buildJsonResponse({ comments: [] })
-    );
+    global.fetch = vi.fn(async (input) => courseBrowserResponse(input));
   });
 
   afterEach(() => {
@@ -317,9 +310,7 @@ describe("TribeCoursesBrowser", () => {
 
   it("keeps progress and resume point consistent after switching courses", async () => {
     const user = userEvent.setup();
-    global.fetch = vi.fn(async () =>
-      buildJsonResponse({ comments: [] })
-    );
+    global.fetch = vi.fn(async (input) => courseBrowserResponse(input));
 
     renderBrowser();
 
@@ -360,7 +351,7 @@ describe("TribeCoursesBrowser", () => {
     global.fetch = vi.fn(async (input: RequestInfo | URL) =>
       String(input).includes("/completion")
         ? ({ json: async () => ({}), ok: false, status: 500 } as Response)
-        : buildJsonResponse({ comments: [] })
+        : courseBrowserResponse(input)
     );
 
     renderBrowser({ initialCourseId: "course-2" });
