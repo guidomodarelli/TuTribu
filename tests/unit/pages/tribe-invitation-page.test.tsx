@@ -293,6 +293,25 @@ describe("TribeInvitationPage", () => {
     );
   });
 
+  it("returns to the invitation when the checkout destination is unusable", async () => {
+    startTribeMemberSubscription.mockResolvedValue({
+      checkoutUrl: "http://pagos.example.test/checkout",
+      status: "pending" as const,
+    });
+    (redirect as unknown as Mock).mockImplementation(function () {
+      throw new Error("NEXT_REDIRECT");
+    });
+
+    await expect(startInvitationSubscriptionAction({
+      slug: "matematica-pro",
+      token: "invitation-token",
+    })).rejects.toThrow("NEXT_REDIRECT");
+
+    expect(redirect).toHaveBeenCalledExactlyOnceWith(
+      "/matematica-pro/invitar/invitation-token?status=payment_blocked"
+    );
+  });
+
   it("sends a member whose session was lost before starting the subscription back to the invitation after sign-in", async () => {
     mockGetSession.mockResolvedValue(null);
     (redirect as unknown as Mock).mockImplementation(function () {

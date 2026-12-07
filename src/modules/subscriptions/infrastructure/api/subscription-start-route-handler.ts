@@ -6,7 +6,12 @@ import { ROUTES } from "@/src/constants/routes";
 import { TRIBE_MEMBER_SUBSCRIPTION_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import type { startTribeMemberSubscription, retryTribeMemberSubscriptionPayment } from "@/src/modules/subscriptions/application/use-cases/manage-tribe-member-subscription-use-cases";
 import { createOwnJsonRouteBoundary } from "@/src/modules/shared/infrastructure/http/own-json-route-boundary";
-import { subscriptionStartParamsSchema, subscriptionStartBodySchema, subscriptionStartCheckoutSchema, subscriptionStartAlreadySubscribedSchema, subscriptionStartErrorSchema } from "./subscription-start-route-schemas";
+import {
+  subscriptionStartAlreadySubscribedSchema,
+  subscriptionStartCheckoutSchema,
+  subscriptionStartErrorSchema,
+} from "@/src/modules/subscriptions/application/results/subscription-start-public-dto-schemas";
+import { subscriptionStartParamsSchema, subscriptionStartBodySchema } from "./subscription-start-route-schemas";
 
 /** Retains business copy/statuses and rejects unusable input or DTOs safely. */
 const SUBSCRIPTION_START_FAILURES = {

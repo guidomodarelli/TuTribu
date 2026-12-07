@@ -15,6 +15,8 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 ### Fixed
 
 - Al gestionar cursos, módulos o lecciones, TuTribu conserva el formulario o restaura el contenido si el servidor no confirma el guardado o la eliminación.
+
+- Al iniciar o reintentar un pago de membresía, TuTribu verifica el enlace de destino y muestra un error si no puede abrir el pago.
 - En Cursos, el progreso vuelve al estado anterior si TuTribu no puede confirmar que se marcó o desmarcó la lección.
 - En Precios, el alta, la edición y la eliminación esperan una confirmación. Cuando el primer precio de membresía queda como actual, la pantalla actualiza la opción gratuita.
 - Bienvenida abre el destino de un recurso solo después de confirmar la elección. Si falla, podés volver a elegirlo.

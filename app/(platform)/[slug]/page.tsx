@@ -1,3 +1,4 @@
+import { subscriptionStartCheckoutSchema } from "@/src/modules/subscriptions/application/results/subscription-start-public-dto-schemas";
 import { createHash } from "node:crypto";
 
 import { headers } from "next/headers";
@@ -295,7 +296,10 @@ async function startOpenJoinSubscriptionAction({ slug }: { slug: string }) {
     }));
 
   if (OPEN_JOIN_CHECKOUT_URL_PROPERTY in result) {
-    redirect(result.checkoutUrl);
+    const checkout = subscriptionStartCheckoutSchema.safeParse({ checkoutUrl: result.checkoutUrl });
+    if (checkout.success) {
+      redirect(checkout.data.checkoutUrl);
+    }
   }
 
   redirect(buildOpenJoinStatusPath(slug, mapOpenJoinStatus(result.status)));
