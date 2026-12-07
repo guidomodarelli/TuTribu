@@ -15,15 +15,23 @@
   "entries": [
     {
       "path": "components/tribe-round/tribe-channel-management/index.tsx",
-      "symbol": "TribeChannelManagement/handleCreateChannel"
+      "symbol": "useCreateChannelForm"
     },
     {
       "path": "components/tribe-round/tribe-channel-management/index.tsx",
-      "symbol": "TribeChannelManagement/handleUpdateChannel"
+      "symbol": "useChannelList"
     },
     {
       "path": "components/tribe-round/tribe-channel-management/index.tsx",
-      "symbol": "TribeChannelManagement/handleDeleteChannel"
+      "symbol": "useChannelDeletion"
+    },
+    {
+      "path": "lib/messages/tribe-channel-api-client.ts",
+      "symbol": "*"
+    },
+    {
+      "path": "app/api/trpc/[procedure]/route.ts",
+      "symbol": "*"
     },
     {
       "path": "app/api/tribes/[slug]/channels/route.ts",

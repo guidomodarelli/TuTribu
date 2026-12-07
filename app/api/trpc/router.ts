@@ -1,4 +1,11 @@
 import { initTRPC, TRPCError } from "@trpc/server";
+import { channelRpcCreateResponseSchema, channelRpcDeleteResponseSchema, channelRpcUpdateResponseSchema } from "@/src/modules/messages/application/results/tribe-channel-public-dto-schemas";
+import { TRIBE_CHANNEL_MUTATION_STATUS } from "@/src/modules/messages/constants/message-round";
+import {
+  tribeChannelCreateInputSchema,
+  tribeChannelDeletionInputSchema,
+  tribeChannelUpdateInputSchema,
+} from "@/src/modules/messages/infrastructure/api/schemas/tribe-channel-request-schemas";
 import { z } from "zod";
 
 import { notificationInboxSchema, notificationMarkReadResponseSchema, notificationUnreadCountSchema } from "@/src/modules/notifications/application/results/notification-public-dto-schemas";
@@ -15,7 +22,9 @@ type RequestModules = Awaited<ReturnType<typeof createRequestModules>>;
 
 export type TrpcRequestContext = {
   authenticated: boolean;
+  channels: Pick<RequestModules["messages"]["useCases"], "createTribeChannel" | "updateTribeChannel" | "deleteTribeChannel">;
   originAllowed: boolean;
+  revalidateChannels: (tribeSlug: string) => void;
   tribes: Pick<RequestModules["tribes"]["useCases"], "createTribeInvitation">;
   notifications: Pick<RequestModules["notifications"]["useCases"], "getNotificationInbox" | "getUnreadNotificationCount" | "markAllNotificationsRead" | "markNotificationRead">;
 };
@@ -77,8 +86,51 @@ const memberMutation = memberProcedure.use(({ ctx, next }) => {
   return next();
 });
 
+const CHANNEL_MUTATION_MESSAGE = {
+  [TRIBE_CHANNEL_MUTATION_STATUS.channelHasMessages]: "Elegí otro canal para mover los mensajes.",
+  [TRIBE_CHANNEL_MUTATION_STATUS.created]: "Canal creado.",
+  [TRIBE_CHANNEL_MUTATION_STATUS.deleted]: "Canal eliminado.",
+  [TRIBE_CHANNEL_MUTATION_STATUS.duplicateSlug]: "Ya existe un canal con ese nombre.",
+  [TRIBE_CHANNEL_MUTATION_STATUS.forbidden]: "No tenés permisos para gestionar canales.",
+  [TRIBE_CHANNEL_MUTATION_STATUS.invalidChannel]: "El canal destino no pertenece a esta tribu.",
+  [TRIBE_CHANNEL_MUTATION_STATUS.invalidName]: "Revisá el nombre y el ícono del canal.",
+  [TRIBE_CHANNEL_MUTATION_STATUS.lastChannel]: "La tribu necesita al menos un canal.",
+  [TRIBE_CHANNEL_MUTATION_STATUS.movedAndDeleted]: "Canal eliminado y mensajes movidos.",
+  [TRIBE_CHANNEL_MUTATION_STATUS.notFound]: "No encontramos ese canal o tribu.",
+  [TRIBE_CHANNEL_MUTATION_STATUS.updated]: "Canal actualizado.",
+} as const;
+
 /** Procedures used by the signed-in browser UI. */
 export const appRouter = trpc.router({
+  channels: trpc.router({
+    create: memberMutation
+      .input(tribeChannelCreateInputSchema)
+      .output(channelRpcCreateResponseSchema)
+      .mutation(async ({ ctx, input }) => {
+        const result = await ctx.channels.createTribeChannel(input);
+        if (result.status === TRIBE_CHANNEL_MUTATION_STATUS.created) ctx.revalidateChannels(input.tribeSlug);
+        return { ...result, message: CHANNEL_MUTATION_MESSAGE[result.status] };
+      }),
+    update: memberMutation
+      .input(tribeChannelUpdateInputSchema)
+      .output(channelRpcUpdateResponseSchema)
+      .mutation(async ({ ctx, input }) => {
+        const result = await ctx.channels.updateTribeChannel(input);
+        if (result.status === TRIBE_CHANNEL_MUTATION_STATUS.updated) ctx.revalidateChannels(input.tribeSlug);
+        return { ...result, message: CHANNEL_MUTATION_MESSAGE[result.status] };
+      }),
+    remove: memberMutation
+      .input(tribeChannelDeletionInputSchema)
+      .output(channelRpcDeleteResponseSchema)
+      .mutation(async ({ ctx, input }) => {
+        const result = await ctx.channels.deleteTribeChannel(input);
+        if (result.status === TRIBE_CHANNEL_MUTATION_STATUS.deleted ||
+          result.status === TRIBE_CHANNEL_MUTATION_STATUS.movedAndDeleted) {
+          ctx.revalidateChannels(input.tribeSlug);
+        }
+        return { ...result, message: CHANNEL_MUTATION_MESSAGE[result.status] };
+      }),
+  }),
   invitations: trpc.router({
     create: memberMutation
       .input(createTribeInvitationInputSchema)

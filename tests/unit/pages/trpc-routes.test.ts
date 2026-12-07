@@ -25,7 +25,13 @@ function setupRpc({ notifications, ...context }: RpcOverrides = {}) {
   );
   const routerContext = {
     authenticated: true,
+    channels: {
+      createTribeChannel: async () => ({ status: "forbidden" as const }),
+      updateTribeChannel: async () => ({ status: "forbidden" as const }),
+      deleteTribeChannel: async () => ({ status: "forbidden" as const }),
+    },
     originAllowed: true,
+    revalidateChannels: () => undefined,
     tribes: { createTribeInvitation: async () => ({ status: "forbidden" as const }) },
     notifications: { getNotificationInbox, getUnreadNotificationCount, markAllNotificationsRead, markNotificationRead, ...notifications },
     ...context,
@@ -173,5 +179,38 @@ describe("invitation creation RPC", () => {
       data: { code: "CONFLICT", httpStatus: 409 },
       message: "Este plan ya no está disponible para invitaciones. Elegí otro plan asociado.",
     });
+  });
+});
+
+describe("channel management RPC", () => {
+  const tribeSlug = "matematica-pro";
+  const input = { tribeSlug, name: "Novedades", emoji: "⭐" };
+
+  it("passes validated channel fields and revalidates the list only after a successful write", async () => {
+    const createTribeChannel = vi.fn<TrpcRequestContext["channels"]["createTribeChannel"]>(async () => ({
+      status: "created",
+      channel: { accessScope: "tribemates", emoji: input.emoji, id: NOTIFICATION_ID, name: input.name, slug: "novedades", sortOrder: 20 },
+    }));
+    const revalidateChannels = vi.fn();
+    const { client } = setupRpc({
+      channels: {
+        createTribeChannel,
+        updateTribeChannel: async () => ({ status: "forbidden" }),
+        deleteTribeChannel: async () => ({ status: "last_channel" }),
+      },
+      revalidateChannels,
+    });
+
+    await expect(client.channels.create.mutate(input)).resolves.toMatchObject({
+      status: "created",
+      channel: { id: NOTIFICATION_ID },
+    });
+    expect(createTribeChannel).toHaveBeenCalledExactlyOnceWith(input);
+
+    await expect(client.channels.remove.mutate({ tribeSlug, channelId: NOTIFICATION_ID })).resolves.toEqual({
+      status: "last_channel",
+      message: "La tribu necesita al menos un canal.",
+    });
+    expect(revalidateChannels).toHaveBeenCalledExactlyOnceWith(tribeSlug);
   });
 });
