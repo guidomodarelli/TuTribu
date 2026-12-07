@@ -476,7 +476,7 @@ pnpm run dev
 ### Test tooling
 
 - Use pnpm 12.14.0 and the committed pnpm-lock.yaml. Install with `pnpm install --frozen-lockfile`.
-- Usá Bun para las pruebas habituales de unidad e integración. `pnpm test` corre una vez y `pnpm test:watch` vigila cambios. Conservá los imports compatibles de `vitest`. El workflow especializado del lector nativo usa Vitest para su reporte JSON.
+- Usá el runner nativo `bun test` para las pruebas habituales de unidad e integración. `pnpm test` corre una vez y `pnpm test:watch` vigila cambios. Conservá los imports compatibles de `vitest`. El workflow especializado del lector nativo usa Vitest para su reporte JSON.
 - Run `pnpm typecheck:tests` against `tsconfig.test.json`; keep Vitest and Testing Library globals out of the application tsconfig.
 
 ## Runtime and compiler
