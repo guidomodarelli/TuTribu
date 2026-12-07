@@ -828,6 +828,8 @@ describe("TribeSubscriptionPriceManagement", () => {
   });
 
   it("should verify provider plans when the prices page loads", async () => {
+    const verification = Promise.withResolvers<Response>();
+    (global.fetch as Mock).mockReturnValueOnce(verification.promise);
     render(
       <TribeSubscriptionPriceManagement
         freeJoinIsCurrent={false}
@@ -852,6 +854,13 @@ describe("TribeSubscriptionPriceManagement", () => {
         })
       );
     });
+    verification.resolve(Response.json({
+      canceledPriceIds: [],
+      message: PROVIDER_PLANS_VERIFIED_MESSAGE,
+      prices: [activePrice],
+      verifiedCount: 1,
+    }));
+    await waitForLoadVerification();
   });
 
   it("should keep canceled prices visible after the automatic verification", async () => {
