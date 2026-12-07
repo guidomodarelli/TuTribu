@@ -1,5 +1,6 @@
 "use client";
 
+import { tribeIdentityMessageSchema, tribeIdentitySaveResponseSchema } from "@/src/modules/tribes/application/results/tribe-identity-public-dto-schemas";
 import { useId, useState } from "react";
 import Image from "next/image";
 import { ImageIcon, ImageOffIcon } from "lucide-react";
@@ -37,7 +38,7 @@ const TRIBE_SETTINGS_COPY = {
   logoLabel: "Logo",
   logoPreviewError: "No pudimos cargar el logo",
   saveButton: "Guardar",
-  saveSuccess: "Ajustes actualizados.",
+  unconfirmedSave: "No pudimos confirmar que se hayan guardado los ajustes. Actualizá la pantalla para comprobarlo.",
   savingButton: "Guardando...",
   title: "Ajustes",
   uploadSuccess: "Imagen subida. Guardá los cambios para aplicarla.",
@@ -235,17 +236,19 @@ async function submitIdentityUpdate(
     },
     TRIBE_SETTINGS_COPY.fallbackSaveError
   );
-  const responseBody = (await response.json().catch(() => ({}))) as {
-    message?: string;
-  };
+  const responseBody: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
+    const failure = tribeIdentityMessageSchema.safeParse(responseBody);
     throw new TribeSettingsRequestError(
-      responseBody.message ?? TRIBE_SETTINGS_COPY.fallbackSaveError
+      failure.success ? failure.data.message : TRIBE_SETTINGS_COPY.fallbackSaveError
     );
   }
 
-  return responseBody.message ?? TRIBE_SETTINGS_COPY.saveSuccess;
+  const saved = tribeIdentitySaveResponseSchema.safeParse(responseBody);
+  if (!saved.success) throw new TribeSettingsRequestError(TRIBE_SETTINGS_COPY.unconfirmedSave);
+
+  return saved.data.message;
 }
 
 /** Visual variant of an identity image field. */
