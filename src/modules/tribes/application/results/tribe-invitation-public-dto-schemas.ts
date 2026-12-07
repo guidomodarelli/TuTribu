@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import {
+  TRIBE_SUBSCRIPTION_PRICE_STATUS,
+  TRIBE_SUBSCRIPTION_TRIAL_FREQUENCY_TYPE,
+} from "@/src/modules/subscriptions/constants/subscriptions";
 import { TRIBE_INVITATION_SUBSCRIPTION_ASSOCIATION_TYPE } from "@/src/modules/tribes/constants/tribe-invitations";
 
 import type { TribeInvitationListItemResult } from "./tribe-invitation-result";
@@ -13,10 +17,14 @@ const invitationPlanSchema = z.object({
   mercadoPagoAccountEmail: z.string().nullable(),
   mercadoPagoAccountLabel: z.string().nullable(),
   name: z.string(),
-  status: z.enum(["active", "canceled", "deleted"]),
+  status: z.enum([
+    TRIBE_SUBSCRIPTION_PRICE_STATUS.active,
+    TRIBE_SUBSCRIPTION_PRICE_STATUS.canceled,
+    TRIBE_SUBSCRIPTION_PRICE_STATUS.deleted,
+  ]),
   trial: z.object({
     frequency: z.number(),
-    frequencyType: z.enum(["days", "months"]),
+    frequencyType: z.enum(TRIBE_SUBSCRIPTION_TRIAL_FREQUENCY_TYPE),
   }).nullable(),
 });
 
