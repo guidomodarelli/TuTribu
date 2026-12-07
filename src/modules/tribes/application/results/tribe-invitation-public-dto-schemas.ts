@@ -4,7 +4,10 @@ import {
   TRIBE_SUBSCRIPTION_PRICE_STATUS,
   TRIBE_SUBSCRIPTION_TRIAL_FREQUENCY_TYPE,
 } from "@/src/modules/subscriptions/constants/subscriptions";
-import { TRIBE_INVITATION_SUBSCRIPTION_ASSOCIATION_TYPE } from "@/src/modules/tribes/constants/tribe-invitations";
+import {
+  TRIBE_INVITATION_STATUS,
+  TRIBE_INVITATION_SUBSCRIPTION_ASSOCIATION_TYPE,
+} from "@/src/modules/tribes/constants/tribe-invitations";
 
 import type { TribeInvitationListItemResult } from "./tribe-invitation-result";
 
@@ -48,4 +51,10 @@ export const tribeInvitationCreationResponseSchema = z.object({
   invitation: invitationSchema,
   invitationUrl: publicUrlSchema,
   message: z.string().min(1),
+});
+
+/** Positive revocation confirmation consumed before removing the link from the list. */
+export const tribeInvitationRevocationResponseSchema = z.object({
+  message: z.string().min(1),
+  status: z.literal(TRIBE_INVITATION_STATUS.revoked),
 });

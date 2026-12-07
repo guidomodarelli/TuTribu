@@ -14,3 +14,8 @@ export const createTribeInvitationInputSchema = z.object({
   channel: z.string().nullable().optional(),
   referrerHandle: z.string().nullable().optional(),
 });
+
+/** Identifies the existing invitation to revoke. */
+export const revokeTribeInvitationInputSchema = createTribeInvitationInputSchema
+  .pick({ tribeSlug: true })
+  .extend({ invitationId: z.uuid() });

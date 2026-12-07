@@ -9,15 +9,16 @@ import { summarizeErrorCauses } from "@/src/modules/shared/infrastructure/observ
 
 const RPC_URL = "https://tutribu.example.test" + ROUTES.api.trpc;
 
-type RpcOverrides = Partial<Omit<TrpcRequestContext, "notifications">> & {
+type RpcOverrides = Partial<Omit<TrpcRequestContext, "notifications" | "tribes">> & {
   notifications?: Partial<TrpcRequestContext["notifications"]>;
+  tribes?: Partial<TrpcRequestContext["tribes"]>;
 };
 
 const NOTIFICATION_ID = "af24233e-0299-4db8-b036-3bc0d81db363";
 
 afterEach(() => vi.unstubAllEnvs());
 
-function setupRpc({ notifications, ...context }: RpcOverrides = {}) {
+function setupRpc({ notifications, tribes, ...context }: RpcOverrides = {}) {
   const getUnreadNotificationCount = vi.fn(async () => ({ unreadCount: 3 }));
   const markAllNotificationsRead = vi.fn(async () => ({ unreadCount: 0 }));
   const getNotificationInbox = vi.fn(async () => ({ notifications: [], unreadCount: 3 }));
@@ -27,7 +28,11 @@ function setupRpc({ notifications, ...context }: RpcOverrides = {}) {
   const routerContext = {
     authenticated: true,
     originAllowed: true,
-    tribes: { createTribeInvitation: async () => ({ status: "forbidden" as const }) },
+    tribes: {
+      createTribeInvitation: async () => ({ status: "forbidden" as const }),
+      revokeTribeInvitation: async () => ({ status: "forbidden" as const }),
+      ...tribes,
+    },
     notifications: { getNotificationInbox, getUnreadNotificationCount, markAllNotificationsRead, markNotificationRead, ...notifications },
     ...context,
   };
@@ -193,6 +198,34 @@ describe("invitation creation RPC", () => {
     })).rejects.toMatchObject({
       data: { code: "CONFLICT", httpStatus: 409 },
       message: "Este plan ya no está disponible para invitaciones. Elegí otro plan asociado.",
+    });
+  });
+});
+
+describe("invitation revocation RPC", () => {
+  const input = { tribeSlug: "matematica-pro", invitationId: "a0bdfe72-aa58-4b15-af01-050990f69223" };
+
+  it("confirms that the selected link was revoked", async () => {
+    const revokeTribeInvitation = vi.fn<TrpcRequestContext["tribes"]["revokeTribeInvitation"]>(
+      async () => ({ status: "revoked" })
+    );
+    const { client } = setupRpc({ tribes: { revokeTribeInvitation } });
+
+    await expect(client.invitations.revoke.mutate(input)).resolves.toEqual({
+      message: "Invitación revocada.",
+      status: "revoked",
+    });
+    expect(revokeTribeInvitation).toHaveBeenCalledExactlyOnceWith(input);
+  });
+
+  it("answers 404 when the revocation cannot find that invitation", async () => {
+    const { client } = setupRpc({
+      tribes: { revokeTribeInvitation: async () => ({ status: "not_found" }) },
+    });
+
+    await expect(client.invitations.revoke.mutate(input)).rejects.toMatchObject({
+      data: { code: "NOT_FOUND", httpStatus: 404 },
+      message: "No pudimos encontrar la invitación.",
     });
   });
 });

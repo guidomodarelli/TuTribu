@@ -47,3 +47,9 @@ export const TRIBE_INVITATION_CREATION_COPY = {
   planUnavailable: "Este plan ya no está disponible para invitaciones. Elegí otro plan asociado.",
   unauthorized: "Iniciá sesión para gestionar invitaciones.",
 } as const;
+
+/** Feedback shared by the HTTP and tRPC revocation routes. */
+export const TRIBE_INVITATION_REVOCATION_COPY = {
+  notFound: "No pudimos encontrar la invitación.",
+  revoked: "Invitación revocada.",
+} as const;

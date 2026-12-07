@@ -6,9 +6,9 @@ import { NOTIFICATION_MUTATION_STATUS } from "@/src/modules/notifications/consta
 import { notificationRouteParamsSchema } from "@/src/modules/notifications/infrastructure/api/notification-request-schemas";
 import { NOTIFICATION_ROUTE_RESPONSE } from "@/src/modules/notifications/infrastructure/api/notification-route-http";
 import type { TribeInvitationCreationResult } from "@/src/modules/tribes/application/results/tribe-invitation-result";
-import { TRIBE_INVITATION_CREATION_COPY, TRIBE_INVITATION_STATUS } from "@/src/modules/tribes/constants/tribe-invitations";
-import { createTribeInvitationInputSchema } from "@/src/modules/tribes/infrastructure/api/schemas/tribe-invitation-request-schema";
-import { tribeInvitationCreationResponseSchema } from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
+import { TRIBE_INVITATION_CREATION_COPY, TRIBE_INVITATION_REVOCATION_COPY, TRIBE_INVITATION_STATUS } from "@/src/modules/tribes/constants/tribe-invitations";
+import { createTribeInvitationInputSchema, revokeTribeInvitationInputSchema } from "@/src/modules/tribes/infrastructure/api/schemas/tribe-invitation-request-schema";
+import { tribeInvitationCreationResponseSchema, tribeInvitationRevocationResponseSchema } from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
 import { resolvePublicAppBaseUrl } from "@/src/modules/shared/infrastructure/backend/public-app-base-url";
 import type { createRequestModules } from "@/src/modules/setup";
 
@@ -17,7 +17,7 @@ type RequestModules = Awaited<ReturnType<typeof createRequestModules>>;
 export type TrpcRequestContext = {
   authenticated: boolean;
   originAllowed: boolean;
-  tribes: Pick<RequestModules["tribes"]["useCases"], "createTribeInvitation">;
+  tribes: Pick<RequestModules["tribes"]["useCases"], "createTribeInvitation" | "revokeTribeInvitation">;
   notifications: Pick<RequestModules["notifications"]["useCases"], "getNotificationInbox" | "getUnreadNotificationCount" | "markAllNotificationsRead" | "markNotificationRead">;
 };
 
@@ -30,6 +30,12 @@ const TRPC_RESPONSE_MESSAGE: Partial<Record<TRPCError["code"], string>> = {
   UNAUTHORIZED: NOTIFICATION_ROUTE_RESPONSE.unauthorizedMessage,
 } as const;
 
+const INVITATION_REVOCATION_PROCEDURE = "invitations.revoke";
+const INVITATION_REVOCATION_RPC_MESSAGE: Partial<Record<TRPCError["code"], string>> = {
+  FORBIDDEN: TRIBE_INVITATION_CREATION_COPY.forbidden,
+  NOT_FOUND: TRIBE_INVITATION_REVOCATION_COPY.notFound,
+  UNAUTHORIZED: TRIBE_INVITATION_CREATION_COPY.unauthorized,
+};
 const INVITATION_PROCEDURE = "invitations.create";
 const INVITATION_RPC_MESSAGE: Partial<Record<TRPCError["code"], string>> = {
   BAD_REQUEST: "Revisá el plan asociado y los datos opcionales de la invitación.",
@@ -70,9 +76,12 @@ const trpc = initTRPC.context<TrpcRequestContext>().create({
     const scopeMessage = path === INVITATION_PROCEDURE
       ? INVITATION_RPC_MESSAGE[error.code]
       : undefined;
+    const revocationMessage = path === INVITATION_REVOCATION_PROCEDURE
+      ? INVITATION_REVOCATION_RPC_MESSAGE[error.code]
+      : undefined;
     const message = error.code === "NOT_FOUND" && path === "notifications.markRead"
       ? NOTIFICATION_ROUTE_RESPONSE.notificationNotFoundMessage
-      : scopeMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
+      : scopeMessage ?? revocationMessage ?? TRPC_RESPONSE_MESSAGE[error.code] ?? TRPC_RESPONSE_MESSAGE.INTERNAL_SERVER_ERROR;
 
     return {
       code: shape.code,
@@ -116,6 +125,20 @@ export const appRouter = trpc.router({
           invitationUrl: result.invitationUrl,
           message: TRIBE_INVITATION_CREATION_COPY.created,
         };
+      }),
+    revoke: memberMutation
+      .input(revokeTribeInvitationInputSchema)
+      .output(tribeInvitationRevocationResponseSchema)
+      .mutation(async ({ ctx, input }) => {
+        const result = await ctx.tribes.revokeTribeInvitation(input);
+
+        if (result.status !== TRIBE_INVITATION_STATUS.revoked) {
+          throw new TRPCError({
+            code: result.status === TRIBE_INVITATION_STATUS.notFound ? "NOT_FOUND" : "FORBIDDEN",
+          });
+        }
+
+        return { message: TRIBE_INVITATION_REVOCATION_COPY.revoked, status: result.status };
       }),
   }),
   notifications: trpc.router({
