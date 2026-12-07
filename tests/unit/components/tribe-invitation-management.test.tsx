@@ -42,7 +42,7 @@ describe("TribeInvitationManagement", () => {
     });
   });
 
-  it("creates a reusable invitation link after the user picks a plan", async () => {
+  it("creates a reusable invitation with just the associated plan", async () => {
     const user = userEvent.setup();
     const invitationUrl =
       "https://tutribu.example.com/matematica-pro/invitar/token";
@@ -100,7 +100,7 @@ describe("TribeInvitationManagement", () => {
         expect.objectContaining({
           body: JSON.stringify({
             campaignName: null,
-            channel: "direct",
+            channel: null,
             referrerHandle: null,
             subscriptionAssociation: { type: "current" },
           }),
@@ -330,6 +330,33 @@ describe("TribeInvitationManagement", () => {
     expect(screen.getByText("7 días gratis")).toBeInTheDocument();
   });
 
+  it("shows a plan rejection beside the selector and clears it when the plan changes", async () => {
+    const user = userEvent.setup();
+    const message = "Este plan ya no está disponible para invitaciones. Elegí otro plan asociado.";
+    (global.fetch as Mock).mockResolvedValueOnce({
+      json: async () => ({ message }),
+      ok: false,
+      status: 409,
+    });
+    render(
+      <TribeInvitationManagement availablePrices={[]} canManagePrices invitations={[]} tribeSlug="matematica-pro" />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Crear link" }));
+    const plan = screen.getByRole("combobox", { name: "Plan asociado" });
+    await user.click(plan);
+    await user.click(await screen.findByRole("option", { name: "Plan actual" }));
+    await user.click(screen.getByRole("button", { name: "Crear link" }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(plan).toHaveAccessibleDescription(message);
+    expect(toast.error).not.toHaveBeenCalled();
+
+    await user.click(plan);
+    await user.click(await screen.findByRole("option", { name: "Plan gratuito" }));
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+  });
+
   it("includes account and trial details in the create-plan selector options", async () => {
     const user = userEvent.setup();
 
@@ -412,7 +439,7 @@ describe("TribeInvitationManagement", () => {
     expect(within(invitationList).getByText("@partner")).toBeInTheDocument();
   });
 
-  it("edits the referral channel from the row menu", async () => {
+  it("preserves an unspecified channel when editing only the campaign", async () => {
     const user = userEvent.setup();
 
     (global.fetch as Mock).mockResolvedValueOnce({
@@ -420,7 +447,7 @@ describe("TribeInvitationManagement", () => {
         invitation: {
           ...baseInvitation,
           campaignName: "Lanzamiento mayo",
-          channel: "direct",
+          channel: null,
         },
         message: "Canal actualizado.",
       }),
@@ -445,6 +472,7 @@ describe("TribeInvitationManagement", () => {
       await screen.findByRole("heading", { name: "Editar canal de referido" })
     ).toBeInTheDocument();
 
+    expect(screen.getByRole("combobox", { name: "Canal" })).toHaveTextContent("Sin especificar");
     await user.type(screen.getByLabelText("Campaña"), "Lanzamiento mayo");
     await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
 
@@ -454,7 +482,7 @@ describe("TribeInvitationManagement", () => {
         expect.objectContaining({
           body: JSON.stringify({
             campaignName: "Lanzamiento mayo",
-            channel: "direct",
+            channel: null,
             referrerHandle: null,
           }),
           method: "PATCH",

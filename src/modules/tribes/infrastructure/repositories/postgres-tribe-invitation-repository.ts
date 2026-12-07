@@ -294,6 +294,10 @@ function mapCreationResult(
     };
   }
 
+  if (row?.status === TRIBE_INVITATION_STATUS.planUnavailable) {
+    return { status: row.status };
+  }
+
   return mapInvitationMutationFailure(row?.status);
 }
 
@@ -457,7 +461,7 @@ function buildCreatedInvitationResult(subscriptionPriceId: string | null): SQL {
             when exists (select 1 from inserted_invitation) then ${TRIBE_INVITATION_STATUS.created}
             when not exists (select 1 from target_tribe) then ${TRIBE_INVITATION_STATUS.notFound}
             when ${subscriptionPriceId}::uuid is not null
-              and not exists (select 1 from target_price) then ${TRIBE_INVITATION_STATUS.invalid}
+              and not exists (select 1 from target_price) then ${TRIBE_INVITATION_STATUS.planUnavailable}
             else ${TRIBE_INVITATION_STATUS.forbidden}
           end as status,
           inserted_invitation.id,

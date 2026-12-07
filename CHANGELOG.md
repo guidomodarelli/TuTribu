@@ -12,6 +12,10 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 - Los botones, casillas y listas de la app vuelven a funcionar con el mismo motor que antes de la 1.10.0. Las páginas descargan un poco más de código (unos 31 KB), a cambio de que los controles respondan de forma confiable.
 
+### Fixed
+
+- Al crear una invitación, solo tenés que elegir el plan asociado. El formulario muestra planes compatibles y te avisa junto al campo si un plan deja de estar disponible.
+
 ## [1.14.0] - 2026-11-03
 
 ### Changed
