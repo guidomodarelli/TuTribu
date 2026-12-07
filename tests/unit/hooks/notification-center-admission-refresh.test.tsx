@@ -33,16 +33,16 @@ function useCenter(active = true, isOpen = false) {
 
 describe("admission-aware notification center", () => {
   it("should poll the badge at fifteen seconds in an active admission context", async () => {
-    fetchOwn.mockResolvedValue(response({ unreadCount: 2 }));
+    fetchOwn.mockResolvedValue(response({ result: { data: { unreadCount: 2 } } }));
     const { result } = renderHook(() => useCenter());
     await advance(15000);
     expect(fetchOwn).toHaveBeenCalledTimes(1);
-    expect(fetchOwn.mock.calls[0][0]).toBe("/api/notifications/unread-count");
+    expect(fetchOwn.mock.calls[0][0]).toBe("/api/trpc/notifications.unreadCount");
     expect(result.current.unreadCount).toBe(2);
   });
 
   it("should retain the ordinary minute policy outside admission contexts", async () => {
-    fetchOwn.mockResolvedValue(response({ unreadCount: 2 }));
+    fetchOwn.mockResolvedValue(response({ result: { data: { unreadCount: 2 } } }));
     const { result } = renderHook(() => useCenter(false));
     await advance(15000);
     expect(fetchOwn).not.toHaveBeenCalled();
@@ -93,7 +93,7 @@ describe("admission-aware notification center", () => {
   });
 
   it("should reconcile a confirmed own action immediately without a route refresh", async () => {
-    fetchOwn.mockResolvedValue(response({ unreadCount: 2 }));
+    fetchOwn.mockResolvedValue(response({ result: { data: { unreadCount: 2 } } }));
     const { result } = renderHook(() => useCenter());
     await act(async () => invalidateAdmissionNotificationRefresh());
     expect(fetchOwn).toHaveBeenCalledTimes(1);
@@ -126,7 +126,7 @@ describe("admission-aware notification center", () => {
   });
 
   it("should pause admission polling on blur and resume one current read on focus", async () => {
-    fetchOwn.mockResolvedValue(response({ unreadCount: 2 }));
+    fetchOwn.mockResolvedValue(response({ result: { data: { unreadCount: 2 } } }));
     renderHook(() => useCenter());
     focused = false;
     act(() => window.dispatchEvent(new Event("blur")));
