@@ -249,8 +249,8 @@ importers:
         specifier: ^21.0.2
         version: 21.0.2
       '@golfo/cleaner':
-        specifier: ^1.1.0
-        version: 1.1.0
+        specifier: ^1.1.1
+        version: 1.1.1
       '@golfo/lint':
         specifier: ^0.3.2
         version: 0.3.2(eslint@10.13.0(jiti@2.6.1)(supports-color@10.2.2))(postcss@8.5.28)(react-doctor@0.9.18(@opentelemetry/core@2.12.0(@opentelemetry/api@1.10.0))(eslint@10.13.0(jiti@2.6.1)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(vitest@5.0.0(@opentelemetry/api@1.10.0)(@types/node@24.13.4)(jsdom@29.1.1(@noble/hashes@2.2.0))(msw@3.0.3(@types/node@24.13.4)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.2.2(@types/node@24.13.4)(esbuild@0.28.1)(jiti@2.6.1)(sass@1.100.0)(terser@5.16.9)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.2.2(@types/node@24.13.4)(esbuild@0.28.1)(jiti@2.6.1)(sass@1.100.0)(terser@5.16.9)(tsx@4.21.0)(yaml@2.9.0)))
@@ -1917,8 +1917,8 @@ packages:
   '@github/relative-time-element@5.0.0':
     resolution: {integrity: sha512-L/2r0DNR/rMbmHWcsdmhtOiy2gESoGOhItNFD4zJ3nZfHl79Dx3N18Vfx/pYr2lruMOdk1cJZb4wEumm+Dxm1w==}
 
-  '@golfo/cleaner@1.1.0':
-    resolution: {integrity: sha512-3bZx3ETJ35zuRd+qqzkGsIHF0sL9wGFCzlpL70uNMjR+6Z0/DG8vqZcPwzwjMopriMOAR63wq0nWmWumQvdaKw==}
+  '@golfo/cleaner@1.1.1':
+    resolution: {integrity: sha512-ppKQGlGkGJYqe0iTYPl699GwBAdcQ6JyUUBnICKOd53T8qo5nujdsu2W3d2LbnziuxDnJY3BwALK/Q4QDNFTvg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -9894,7 +9894,7 @@ snapshots:
 
   '@github/relative-time-element@5.0.0': {}
 
-  '@golfo/cleaner@1.1.0': {}
+  '@golfo/cleaner@1.1.1': {}
 
   '@golfo/lint@0.3.2(eslint@10.13.0(jiti@2.6.1)(supports-color@10.2.2))(postcss@8.5.28)(react-doctor@0.9.18(@opentelemetry/core@2.12.0(@opentelemetry/api@1.10.0))(eslint@10.13.0(jiti@2.6.1)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2))(supports-color@10.2.2)(vitest@5.0.0(@opentelemetry/api@1.10.0)(@types/node@24.13.4)(jsdom@29.1.1(@noble/hashes@2.2.0))(msw@3.0.3(@types/node@24.13.4)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.2.2(@types/node@24.13.4)(esbuild@0.28.1)(jiti@2.6.1)(sass@1.100.0)(terser@5.16.9)(tsx@4.21.0)(yaml@2.9.0)))(vite@8.2.2(@types/node@24.13.4)(esbuild@0.28.1)(jiti@2.6.1)(sass@1.100.0)(terser@5.16.9)(tsx@4.21.0)(yaml@2.9.0)))':
     dependencies:
