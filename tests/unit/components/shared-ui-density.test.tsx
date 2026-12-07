@@ -92,7 +92,10 @@ it("keeps the shared heading hierarchy and compact control tokens in Chromium", 
             controlRadius,
             height: element.getBoundingClientRect().height,
             radius: style.borderTopLeftRadius,
-            padding: Number.parseFloat(style.paddingInlineStart),
+            inlineStartPadding: Number.parseFloat(style.paddingInlineStart),
+            inlineEndPadding: Number.parseFloat(style.paddingInlineEnd),
+            gap: Number.parseFloat(style.columnGap),
+            fontSize: Number.parseFloat(style.fontSize),
           };
         });
 
@@ -101,7 +104,10 @@ it("keeps the shared heading hierarchy and compact control tokens in Chromium", 
         expect(fieldSizes.label).toBeGreaterThan(fieldSizes.hint);
         expect(action.controlHeight).toBeGreaterThan(0);
         expect(action.height).toBe(action.controlHeight);
-        expect(action.padding).toBeGreaterThan(0);
+        expect(action.inlineStartPadding).toBe(12);
+        expect(action.inlineEndPadding).toBe(12);
+        expect(action.gap).toBe(8);
+        expect(action.fontSize).toBe(14);
         expect(action.radius).toBe(action.controlRadius);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
       }
