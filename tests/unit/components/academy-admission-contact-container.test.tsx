@@ -53,10 +53,19 @@ function containerFixture() {
   return { initialState, client, contact, proofId, viewerId, setRequest: (value: AdmissionRequestDto) => { request = value; } };
 }
 
+/** Builds timestamps for a pending request whose re-verification window is still open. */
+function buildPendingRequestDates(): Pick<AdmissionRequestDto, "submittedAt" | "expiresAt"> {
+  const submittedAt = Date.now();
+  return {
+    submittedAt: new Date(submittedAt).toISOString(),
+    expiresAt: new Date(submittedAt + ADMISSION_LIMIT.pendingValidityMs).toISOString(),
+  };
+}
+
 describe("applicant contact step in the route", () => {
   it("should retain current same-version reverification when recovering an older confirmed proof application and a new query fails", async () => {
     const fixture = containerFixture(), user = userEvent.setup(), operationId = randomUUID(), issuedOperationId = randomUUID(), verifiedOperationId = randomUUID(), challengeId = randomUUID(), deliveryId = randomUUID();
-    const pending: AdmissionRequestDto = { id: randomUUID(), status: "pending", version: 2, submittedAt: "2026-10-08T00:00:00Z", expiresAt: "2026-11-07T00:00:00Z", source: "common", needsVerification: true, eligibilityReasons: ["evidence_revoked"], contact: { type: "email", maskedValue: "a•••@example.test", evidenceKind: "local" } };
+    const pending: AdmissionRequestDto = { id: randomUUID(), status: "pending", version: 2, ...buildPendingRequestDates(), source: "common", needsVerification: true, eligibilityReasons: ["evidence_revoked"], contact: { type: "email", maskedValue: "a•••@example.test", evidenceKind: "local" } };
     fixture.setRequest(pending);
     const safeMessage = "La prueba de contacto de esta solicitud fue revocada. Necesitás comprobar el contacto nuevamente para que puedan aprobarla.";
     const initialState = { ...fixture.initialState, request: pending, overview: { ...fixture.initialState.overview, state: "pending" as const, nextAction: "view_request" as const, request: pending, safeMessage } };
@@ -105,7 +114,7 @@ describe("applicant contact step in the route", () => {
     { reason: "local_proof_required", otherReason: "admission_closed", declaredContact: true },
   ] as const)("should retain confirmed proof and clear old $reason while preserving $otherReason and declared contact $declaredContact when current query fails", async ({ reason, otherReason, declaredContact }) => {
     const fixture = containerFixture(), user = userEvent.setup();
-    const pending: AdmissionRequestDto = { id: randomUUID(), status: "pending", version: 1, submittedAt: "2026-10-08T00:00:00Z", expiresAt: "2026-11-07T00:00:00Z", source: "common", needsVerification: true, eligibilityReasons: [reason, ...(otherReason ? [otherReason] : [])] };
+    const pending: AdmissionRequestDto = { id: randomUUID(), status: "pending", version: 1, ...buildPendingRequestDates(), source: "common", needsVerification: true, eligibilityReasons: [reason, ...(otherReason ? [otherReason] : [])] };
     if (declaredContact) pending.contact = { type: "email", maskedValue: "a•••@example.test", evidenceKind: "declared" };
     fixture.setRequest(pending);
     const safeMessage = reason === "evidence_revoked" ? "La prueba de contacto de esta solicitud fue revocada. Necesitás comprobar el contacto nuevamente para que puedan aprobarla." : "Necesitás comprobar el contacto de esta solicitud pendiente para que puedan aprobarla.";
@@ -144,7 +153,7 @@ describe("applicant contact step in the route", () => {
 
   it("should apply, query, cancel and activate the retry link using only the keyboard with accessible feedback", async () => {
     const fixture = containerFixture(), user = userEvent.setup();
-    const pending: AdmissionRequestDto = { id: randomUUID(), status: "pending", version: 1, submittedAt: "2026-10-08T00:00:00Z", expiresAt: "2026-11-07T00:00:00Z", source: "common", needsVerification: true, eligibilityReasons: ["local_proof_required"] };
+    const pending: AdmissionRequestDto = { id: randomUUID(), status: "pending", version: 1, ...buildPendingRequestDates(), source: "common", needsVerification: true, eligibilityReasons: ["local_proof_required"] };
     fixture.setRequest(pending);
     const initialState = { ...fixture.initialState, request: pending, overview: { ...fixture.initialState.overview, state: "pending" as const, nextAction: "view_request" as const, request: pending } };
     const router = { back: vi.fn(), bfcacheId: "pending-keyboard", forward: vi.fn(), prefetch: vi.fn(), push: vi.fn(), refresh: vi.fn(), replace: vi.fn() } satisfies AppRouterInstance;
@@ -486,7 +495,7 @@ describe("applicant contact step in the route", () => {
   });
 
   it("should apply the opaque proof to the same pending and preserve original dates without another presentation", async () => {
-    const fixture = containerFixture(), user = userEvent.setup(), pending: AdmissionRequestDto = { id: randomUUID(), status: "pending", version: 1, submittedAt: "2026-10-08T00:00:00Z", expiresAt: "2026-11-07T00:00:00Z", source: "common", needsVerification: true, eligibilityReasons: ["local_proof_required"] };
+    const fixture = containerFixture(), user = userEvent.setup(), pending: AdmissionRequestDto = { id: randomUUID(), status: "pending", version: 1, ...buildPendingRequestDates(), source: "common", needsVerification: true, eligibilityReasons: ["local_proof_required"] };
     fixture.setRequest(pending);
     const initialState = { ...fixture.initialState, request: pending, overview: { ...fixture.initialState.overview, state: "pending" as const, nextAction: "view_request" as const, request: pending } };
     vi.mocked(fixture.contact.apply).mockImplementation(async (_slug, requestId, input) => { fixture.setRequest({ ...pending, version: 2, needsVerification: false, eligibilityReasons: [], contact: { type: "email", maskedValue: "a•••@example.test", evidenceKind: "local" } }); return { status: "ready", value: { state: "completed", operationId: input.operationId, replayed: false, result: { outcome: "applied", requestId, requestVersion: 2, status: "pending", proofId: input.proofId } } }; });
