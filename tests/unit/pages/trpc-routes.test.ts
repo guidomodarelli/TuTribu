@@ -37,6 +37,8 @@ function setupRpc({ notifications, tribes, ...context }: RpcOverrides = {}) {
     tribes: {
       createTribeInvitation: async () => ({ status: "forbidden" as const }),
       revokeTribeInvitation: async () => ({ status: "forbidden" as const }),
+      updateTribeInvitationReferralMetadata: async () => ({ status: "forbidden" as const }),
+      updateTribeInvitationSubscriptionAssociation: async () => ({ status: "forbidden" as const }),
       ...tribes,
     },
     notifications: { getNotificationInbox, getUnreadNotificationCount, markAllNotificationsRead, markNotificationRead, ...notifications },
@@ -275,5 +277,53 @@ describe("channel management RPC", () => {
       message: "La tribu necesita al menos un canal.",
     });
     expect(revalidateChannels).toHaveBeenCalledExactlyOnceWith(tribeSlug);
+  });
+});
+
+describe("invitation editing RPC", () => {
+  const input = { tribeSlug: "matematica-pro", invitationId: "22966030-ac82-4bca-b2a6-21631997c3fc" };
+
+  it("passes the plan to the use case and sends the saved row", async () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://tutribu.example.test");
+    const updatedInvitation = {
+      campaignName: null,
+      channel: null,
+      createdAt: "2026-12-07T01:00:00Z",
+      createdByName: null,
+      id: input.invitationId,
+      invitationUrl: null,
+      referrerHandle: null,
+      subscriptionAssociation: { type: "free" as const },
+    };
+    const updateTribeInvitationSubscriptionAssociation = vi.fn<
+      TrpcRequestContext["tribes"]["updateTribeInvitationSubscriptionAssociation"]
+    >(async () => ({ invitation: updatedInvitation, status: "updated" }));
+    const { client } = setupRpc({ tribes: { updateTribeInvitationSubscriptionAssociation } });
+
+    await expect(client.invitations.editPlan.mutate({
+      ...input,
+      subscriptionAssociation: { type: "free" },
+    })).resolves.toEqual({ invitation: updatedInvitation, message: "Plan asociado actualizado." });
+    expect(updateTribeInvitationSubscriptionAssociation).toHaveBeenCalledExactlyOnceWith({
+      ...input,
+      baseUrl: "https://tutribu.example.test",
+      subscriptionAssociation: { type: "free" },
+    });
+  });
+
+  it("rejects incomplete referral metadata before the write", async () => {
+    const updateTribeInvitationReferralMetadata = vi.fn<
+      TrpcRequestContext["tribes"]["updateTribeInvitationReferralMetadata"]
+    >(async () => ({ status: "invalid" }));
+    const { client } = setupRpc({ tribes: { updateTribeInvitationReferralMetadata } });
+    const incompleteDraft = { ...input, campaignName: "Mayo", channel: null };
+
+    await expect(client.invitations.editReferral.mutate(
+      incompleteDraft as Parameters<typeof client.invitations.editReferral.mutate>[0]
+    )).rejects.toMatchObject({
+      data: { code: "BAD_REQUEST", httpStatus: 400 },
+      message: "Revisá el canal, la campaña y el referente antes de guardar.",
+    });
+    expect(updateTribeInvitationReferralMetadata).not.toHaveBeenCalled();
   });
 });

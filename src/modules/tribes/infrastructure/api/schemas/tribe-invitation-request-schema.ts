@@ -19,3 +19,15 @@ export const createTribeInvitationInputSchema = z.object({
 export const revokeTribeInvitationInputSchema = createTribeInvitationInputSchema
   .pick({ tribeSlug: true })
   .extend({ invitationId: z.uuid() });
+
+/** Edits the price associated with an existing link. */
+export const editTribeInvitationPlanInputSchema = revokeTribeInvitationInputSchema.extend({
+  subscriptionAssociation: createTribeInvitationInputSchema.shape.subscriptionAssociation,
+});
+
+/** Sends the complete referral draft so omitted fields cannot clear saved values. */
+export const editTribeInvitationReferralInputSchema = revokeTribeInvitationInputSchema.extend({
+  campaignName: z.string().nullable(),
+  channel: z.string().nullable(),
+  referrerHandle: z.string().nullable(),
+});

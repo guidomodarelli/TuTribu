@@ -58,3 +58,8 @@ export const tribeInvitationRevocationResponseSchema = z.object({
   message: z.string().min(1),
   status: z.literal(TRIBE_INVITATION_STATUS.revoked),
 });
+
+/** The saved invitation row returned after editing its plan or referral metadata. */
+export const tribeInvitationEditResponseSchema = tribeInvitationCreationResponseSchema.omit({
+  invitationUrl: true,
+});

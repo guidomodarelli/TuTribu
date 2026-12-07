@@ -1,4 +1,5 @@
-import { TRIBE_INVITATION_REVOCATION_COPY, TRIBE_INVITATION_STATUS } from "@/src/modules/tribes/constants/tribe-invitations";
+import { tribeInvitationEditResponseSchema } from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
+import { TRIBE_INVITATION_EDIT_COPY, TRIBE_INVITATION_REVOCATION_COPY, TRIBE_INVITATION_STATUS } from "@/src/modules/tribes/constants/tribe-invitations";
 import { resolvePublicAppBaseUrl } from "@/src/modules/shared/infrastructure/backend/public-app-base-url";
 import {
   createRouteJsonResponse,
@@ -20,9 +21,6 @@ const INVITATION_ROUTE_LOG = {
 
 const INVITATION_ROUTE_RESPONSE = {
   forbiddenMessage: "No tenés permisos para gestionar invitaciones.",
-  invalidInputMessage:
-    "Revisá el canal, la campaña y el referente antes de guardar.",
-  metadataUpdatedMessage: "Canal de referido actualizado.",
   unauthorizedMessage: "Iniciá sesión para gestionar invitaciones.",
   unexpectedMessage: "No pudimos revocar la invitación. Intentá de nuevo.",
   unexpectedMetadataMessage:
@@ -37,15 +35,15 @@ function createPatchResultResponse(result: UpdateTribeInvitationReferralMetadata
   switch (result.status) {
     case TRIBE_INVITATION_STATUS.updated:
       return createRouteJsonResponse(
-        {
+        tribeInvitationEditResponseSchema.parse({
           invitation: result.invitation,
-          message: INVITATION_ROUTE_RESPONSE.metadataUpdatedMessage,
-        },
+          message: TRIBE_INVITATION_EDIT_COPY.referralUpdated,
+        }),
         HTTP_STATUS.ok
       );
     case TRIBE_INVITATION_STATUS.invalid:
       return createRouteJsonResponse(
-        { message: INVITATION_ROUTE_RESPONSE.invalidInputMessage },
+        { message: TRIBE_INVITATION_EDIT_COPY.invalidReferral },
         HTTP_STATUS.badRequest
       );
     case TRIBE_INVITATION_STATUS.notFound:
@@ -87,7 +85,7 @@ export async function PATCH(
         body = await request.json();
       } catch {
         return createRouteJsonResponse(
-          { message: INVITATION_ROUTE_RESPONSE.invalidInputMessage },
+          { message: TRIBE_INVITATION_EDIT_COPY.invalidReferral },
           HTTP_STATUS.badRequest
         );
       }

@@ -53,3 +53,11 @@ export const TRIBE_INVITATION_REVOCATION_COPY = {
   notFound: "No pudimos encontrar la invitación.",
   revoked: "Invitación revocada.",
 } as const;
+
+/** Feedback shared by the HTTP and tRPC invitation editing routes. */
+export const TRIBE_INVITATION_EDIT_COPY = {
+  invalidPlan: "El plan elegido no es válido para esta invitación. Refrescá y volvé a intentar.",
+  invalidReferral: "Revisá el canal, la campaña y el referente antes de guardar.",
+  planUpdated: "Plan asociado actualizado.",
+  referralUpdated: "Canal de referido actualizado.",
+} as const;

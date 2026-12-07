@@ -16,7 +16,11 @@ import { toast, Badge, Button, Dialog, DialogContent, DropdownMenu, Input, Selec
 import { isTRPCClientError } from "@trpc/client";
 
 import { browserTrpc } from "@/lib/trpc/browser-client";
-import { tribeInvitationCreationResponseSchema, tribeInvitationRevocationResponseSchema } from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
+import {
+  tribeInvitationCreationResponseSchema,
+  tribeInvitationEditResponseSchema,
+  tribeInvitationRevocationResponseSchema,
+} from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
 import type { TribeInvitationSubscriptionAssociation } from "@/src/modules/tribes/domain/value-objects/tribe-invitation-subscription-association";
 import type { AppRouter } from "@/app/api/trpc/router";
 import { HTTP_STATUS } from "@/app/api/route-http-status";
@@ -41,13 +45,11 @@ const INVITATION_MANAGEMENT_COPY = {
   activeCountSingularSuffix: "link activo",
   associatedPlanLabel: "Plan",
   campaignTooLongError: `La campaña puede tener hasta ${REFERRAL_METADATA_LIMIT.campaignNameMaxLength} caracteres.`,
-  channelUpdatedMessage: "Canal de referido actualizado.",
   copiedButton: "Copiado",
   createdCopiedDescription: "El link ya está copiado en tu portapapeles.",
   createdMessage: "Link de invitación creado.",
   createdNotCopiedDescription: "Copialo desde la lista cuando lo necesites.",
   creatingButton: "Creando…",
-  planUpdatedMessage: "Plan asociado actualizado.",
   referrerHandleInvalidError:
     "Usá letras, números, puntos, guiones o guion bajo, con @ opcional al inicio.",
   referrerHandleTooLongError: `El referente puede tener hasta ${REFERRAL_METADATA_LIMIT.referrerHandleMaxLength} caracteres.`,
@@ -117,24 +119,15 @@ const INVITATION_MANAGEMENT_COPY = {
   usesCurrentPlanLabel: "Plan actual",
 } as const;
 
-const INVITATION_MANAGEMENT_ROUTE = {
-  apiTribes: "/api/tribes/",
-  invitationsSegment: "/invitations",
-  segmentSeparator: "/",
-  subscriptionAssociationSegment: "/subscription-association",
-} as const;
-
 const INVITATION_MANAGEMENT_REQUEST = {
   buttonType: "button",
   dateStyle: "medium",
   dangerBadgeTone: "danger",
   dangerVariant: "danger",
   iconSize: "sm",
-  jsonContentType: "application/json",
   locale: "es",
   menuAlign: "end",
   secondaryVariant: "secondary",
-  patchMethod: "PATCH",
   submitType: "submit",
   timeStyle: "short",
 } as const;
@@ -304,32 +297,6 @@ type TribeInvitationManagementProps = {
   tribeSlug: string;
 };
 
-function buildInvitationsEndpoint(tribeSlug: string): string {
-  return (
-    INVITATION_MANAGEMENT_ROUTE.apiTribes +
-    tribeSlug +
-    INVITATION_MANAGEMENT_ROUTE.invitationsSegment
-  );
-}
-
-function buildInvitationEndpoint(tribeSlug: string, invitationId: string): string {
-  return (
-    buildInvitationsEndpoint(tribeSlug) +
-    INVITATION_MANAGEMENT_ROUTE.segmentSeparator +
-    invitationId
-  );
-}
-
-function buildInvitationAssociationEndpoint(
-  tribeSlug: string,
-  invitationId: string
-): string {
-  return (
-    buildInvitationEndpoint(tribeSlug, invitationId) +
-    INVITATION_MANAGEMENT_ROUTE.subscriptionAssociationSegment
-  );
-}
-
 type ReferralMetadataFormState = {
   campaignName: string;
   channel: string;
@@ -458,48 +425,34 @@ function getChannelLabel(channel: string | null): string {
   return option?.label ?? INVITATION_MANAGEMENT_COPY.channelDirectLabel;
 }
 
-/**
- * Sends an invitation mutation and returns the parsed body.
- * @param url - Invitations API endpoint.
- * @param method - HTTP method.
- * @param fallbackErrorMessage - Spanish message used when the API gives none or the network fails.
- * @param body - Optional JSON payload.
- * @returns The response body of a successful request.
- * @throws {InvitationRequestError} With a user-safe message when the request fails.
- */
-async function submitInvitationRequest(
-  url: string,
-  method: string,
-  fallbackErrorMessage: string,
-  body?: Record<string, unknown>
-): Promise<InvitationResponse> {
-  let response: Response;
+const UNCONFIRMED_INVITATION_EDIT =
+  "No pudimos confirmar los cambios del link. Actualizá la pantalla para comprobarlos.";
 
+/** Validates the saved row before closing either edit dialog or updating the list. */
+async function submitInvitationEdit(
+  request: () => Promise<unknown>,
+  invitationId: string,
+  fallbackErrorMessage: string
+) {
+  let response: unknown;
   try {
-    response = await fetch(url, {
-      body: body ? JSON.stringify(body) : undefined,
-      headers: body
-        ? { "Content-Type": INVITATION_MANAGEMENT_REQUEST.jsonContentType }
-        : undefined,
-      method,
-    });
-  } catch (networkError) {
-    // Browsers report network failures in English ("Failed to fetch", "Load failed").
-    throw new InvitationRequestError(fallbackErrorMessage, {
-      cause: networkError,
-    });
+    response = await request();
+  } catch (error) {
+    const message = isTRPCClientError<AppRouter>(error) && error.data
+      ? error.message
+      : fallbackErrorMessage;
+    throw new InvitationRequestError(message, { cause: error });
   }
 
-  const responseBody = (await response.json().catch(() => ({}))) as InvitationResponse;
-
-  if (!response.ok) {
-    throw new InvitationRequestError(
-      responseBody.message ?? fallbackErrorMessage,
-      { status: response.status }
-    );
+  const confirmation = tribeInvitationEditResponseSchema.safeParse(response);
+  if (!confirmation.success) {
+    throw new InvitationRequestError(UNCONFIRMED_INVITATION_EDIT, { cause: confirmation.error });
+  }
+  if (confirmation.data.invitation.id !== invitationId) {
+    throw new InvitationRequestError(UNCONFIRMED_INVITATION_EDIT);
   }
 
-  return responseBody;
+  return confirmation.data;
 }
 
 function formatCreatedAt(value: string): string {
@@ -1099,23 +1052,15 @@ function useEditPlanDialog({
       invitationId,
       INVITATION_MANAGEMENT_COPY.fallbackUpdatePlanError,
       async () => {
-        const response = await submitInvitationRequest(
-          buildInvitationAssociationEndpoint(tribeSlug, invitationId),
-          INVITATION_MANAGEMENT_REQUEST.patchMethod,
-          INVITATION_MANAGEMENT_COPY.fallbackUpdatePlanError,
-          { subscriptionAssociation }
+        const response = await submitInvitationEdit(
+          () => browserTrpc.invitations.editPlan.mutate({ tribeSlug, invitationId, subscriptionAssociation }),
+          invitationId,
+          INVITATION_MANAGEMENT_COPY.fallbackUpdatePlanError
         );
-        const updatedInvitation = response.invitation;
-
-        if (updatedInvitation) {
-          setInvitationItems((currentItems) =>
-            replaceInvitation(currentItems, updatedInvitation)
-          );
-        }
-
-        toast.success(
-          response.message ?? INVITATION_MANAGEMENT_COPY.planUpdatedMessage
+        setInvitationItems((currentItems) =>
+          replaceInvitation(currentItems, response.invitation)
         );
+        toast.success(response.message);
         setCandidateId(null);
         setSelectorValue("");
       }
@@ -1167,23 +1112,19 @@ function useEditReferralDialog({
       invitationId,
       INVITATION_MANAGEMENT_COPY.fallbackUpdateChannelError,
       async () => {
-        const response = await submitInvitationRequest(
-          buildInvitationEndpoint(tribeSlug, invitationId),
-          INVITATION_MANAGEMENT_REQUEST.patchMethod,
-          INVITATION_MANAGEMENT_COPY.fallbackUpdateChannelError,
-          normalizeReferralMetadataForm(referralMetadata)
+        const response = await submitInvitationEdit(
+          () => browserTrpc.invitations.editReferral.mutate({
+            tribeSlug,
+            invitationId,
+            ...normalizeReferralMetadataForm(referralMetadata),
+          }),
+          invitationId,
+          INVITATION_MANAGEMENT_COPY.fallbackUpdateChannelError
         );
-        const updatedInvitation = response.invitation;
-
-        if (updatedInvitation) {
-          setInvitationItems((currentItems) =>
-            replaceInvitation(currentItems, updatedInvitation)
-          );
-        }
-
-        toast.success(
-          response.message ?? INVITATION_MANAGEMENT_COPY.channelUpdatedMessage
+        setInvitationItems((currentItems) =>
+          replaceInvitation(currentItems, response.invitation)
         );
+        toast.success(response.message);
         setCandidateId(null);
         setReferralMetadata(EMPTY_REFERRAL_METADATA_FORM);
       }
