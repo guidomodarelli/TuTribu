@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "tribe.courses.lesson-comments",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Tribu",
+    "page": "Cursos",
+    "section": "Lección",
+    "subflow": "Leer, publicar y eliminar comentarios"
+  },
+  "description": "Carga el hilo de una lección y confirma la publicación o el borrado antes de cambiar el hilo.",
+  "routes": [
+    "/[slug]/cursos"
+  ],
+  "entries": [
+    {
+      "path": "components/courses/lesson-comments/index.tsx",
+      "symbol": "LessonComments"
+    },
+    {
+      "path": "lib/courses/lesson-comments-api-client.ts",
+      "symbol": "*"
+    },
+    {
+      "path": "app/api/trpc/[procedure]/route.ts",
+      "symbol": "*"
+    }
+  ],
+  "dependsOn": [
+    {
+      "path": "src/modules/courses/setup.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de comentarios.",
+      "role": "server",
+      "symbol": "buildCoursesModule"
+    },
+    {
+      "path": "src/modules/courses/infrastructure/repositories/postgres-lesson-comment-repository.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de comentarios.",
+      "role": "server",
+      "symbol": "PostgresLessonCommentRepository"
+    },
+    {
+      "path": "src/modules/auth/setup.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de comentarios.",
+      "role": "server",
+      "symbol": "buildAuthModule"
+    },
+    {
+      "path": "src/modules/auth/infrastructure/repositories/better-auth-session-repository.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de comentarios.",
+      "role": "server",
+      "symbol": "BetterAuthSessionRepository"
+    },
+    {
+      "path": "src/modules/auth/infrastructure/composition/authenticated-account-provider.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de comentarios.",
+      "role": "server",
+      "symbol": "createRequestAuthenticatedAccountProvider"
+    }
+  ],
+  "origin": "curated"
+}

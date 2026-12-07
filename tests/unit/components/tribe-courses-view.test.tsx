@@ -8,6 +8,8 @@ import { renderToString } from "react-dom/server";
 import { TribeCoursesView } from "@/components/courses/tribe-courses-view";
 import type { CourseWithModulesResult } from "@/src/modules/courses/application/results/course-results";
 
+import { courseBrowserResponse } from "@/tests/support/course-browser-http";
+
 const TRIBE_SLUG = "matematica-pro";
 /** Rendered once the lesson comments request settles, so the test ends after that state update. */
 const LESSON_COMMENTS_EMPTY_STATE =
@@ -65,19 +67,10 @@ function buildCourse(
   };
 }
 
-function buildJsonResponse(body: unknown): Response {
-  return {
-    json: async () => body,
-    ok: true,
-    status: 200,
-  } as Response;
-}
 
 describe("TribeCoursesView", () => {
   beforeEach(() => {
-    global.fetch = vi.fn(async () =>
-      buildJsonResponse({ comments: [] })
-    );
+    global.fetch = vi.fn(async (input) => courseBrowserResponse(input));
   });
 
   afterEach(() => {
@@ -301,7 +294,7 @@ describe("TribeCoursesView", () => {
       if (url.includes("/completion")) {
         return { json: async () => ({}), ok: false, status: 500 } as Response;
       }
-      return buildJsonResponse({ comments: [] });
+      return courseBrowserResponse(input);
     });
 
     render(
@@ -376,9 +369,7 @@ describe("TribeCoursesView", () => {
 
   it("updates the named course progress bar when a lesson is completed", async () => {
     const user = userEvent.setup();
-    global.fetch = vi.fn(async () =>
-      buildJsonResponse({ completed: true })
-    );
+    global.fetch = vi.fn(async (input) => courseBrowserResponse(input, { completed: true }));
 
     render(
       <TribeCoursesView

@@ -9,7 +9,8 @@ import { summarizeErrorCauses } from "@/src/modules/shared/infrastructure/observ
 
 const RPC_URL = "https://tutribu.example.test" + ROUTES.api.trpc;
 
-type RpcOverrides = Partial<Omit<TrpcRequestContext, "notifications" | "subscriptions" | "tribes">> & {
+type RpcOverrides = Partial<Omit<TrpcRequestContext, "courses" | "notifications" | "subscriptions" | "tribes">> & {
+  courses?: Partial<TrpcRequestContext["courses"]>;
   notifications?: Partial<TrpcRequestContext["notifications"]>;
   subscriptions?: Partial<TrpcRequestContext["subscriptions"]>;
   tribes?: Partial<TrpcRequestContext["tribes"]>;
@@ -19,7 +20,7 @@ const NOTIFICATION_ID = "af24233e-0299-4db8-b036-3bc0d81db363";
 
 afterEach(() => vi.unstubAllEnvs());
 
-function setupRpc({ notifications, subscriptions, tribes, ...context }: RpcOverrides = {}) {
+function setupRpc({ courses, notifications, subscriptions, tribes, ...context }: RpcOverrides = {}) {
   const getUnreadNotificationCount = vi.fn(async () => ({ unreadCount: 3 }));
   const markAllNotificationsRead = vi.fn(async () => ({ unreadCount: 0 }));
   const getNotificationInbox = vi.fn(async () => ({ notifications: [], unreadCount: 3 }));
@@ -32,6 +33,12 @@ function setupRpc({ notifications, subscriptions, tribes, ...context }: RpcOverr
       createTribeChannel: async () => ({ status: "forbidden" as const }),
       updateTribeChannel: async () => ({ status: "forbidden" as const }),
       deleteTribeChannel: async () => ({ status: "forbidden" as const }),
+    },
+    courses: {
+      createLessonComment: async () => ({ status: "forbidden" as const }),
+      deleteLessonComment: async () => ({ status: "forbidden" as const }),
+      listLessonComments: async () => ({ status: "forbidden" as const }),
+      ...courses,
     },
     messages: { deleteTribeMessage: async () => ({ status: "forbidden" as const }) },
     originAllowed: true,
@@ -597,5 +604,57 @@ describe("welcome link selection RPC", () => {
     expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
       { name: "WelcomeSelectionError", code: "invalid_link" },
     ]));
+  });
+});
+
+describe("lesson comments RPC", () => {
+  const input = { tribeSlug: "matematica-pro", lessonId: "3e5d4b7a-2d12-49b3-9d7e-8f14ca97108a" };
+  const commentId = "fbc7c9a3-d267-4b67-8db6-7f5251dd78d2";
+  const comment = {
+    authorId: "signed-in-member",
+    authorImageUrl: null,
+    authorName: "Ana",
+    canDelete: true,
+    content: "Consulta",
+    createdAt: "2026-07-12T10:00:00Z",
+    id: commentId,
+    lessonId: input.lessonId,
+  };
+
+  it("sends the confirmed comment and only accepts the trimmed draft", async () => {
+    const createLessonComment = vi.fn<TrpcRequestContext["courses"]["createLessonComment"]>(
+      async () => ({ comment, status: "created" })
+    );
+    const { client } = setupRpc({ courses: { createLessonComment } });
+
+    await expect(client.courses.comments.create.mutate({
+      ...input,
+      content: "  Consulta  ",
+    })).resolves.toEqual({ comment, message: "Comentario publicado." });
+    expect(createLessonComment).toHaveBeenCalledExactlyOnceWith({ ...input, content: "Consulta" });
+  });
+
+  it("rejects an inaccessible thread and keeps the denial as a typed cause", async () => {
+    const { client, observeFailure } = setupRpc();
+
+    await expect(client.courses.comments.list.query(input)).rejects.toMatchObject({
+      data: { code: "FORBIDDEN", httpStatus: 403 },
+    });
+    expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
+      { name: "LessonCommentError", code: "forbidden" },
+    ]));
+  });
+
+  it("confirms removal with the requested comment identity", async () => {
+    const deleteLessonComment = vi.fn<TrpcRequestContext["courses"]["deleteLessonComment"]>(
+      async () => ({ status: "deleted" })
+    );
+    const { client } = setupRpc({ courses: { deleteLessonComment } });
+
+    await expect(client.courses.comments.remove.mutate({ tribeSlug: input.tribeSlug, commentId })).resolves.toEqual({
+      commentId,
+      message: "Comentario eliminado.",
+    });
+    expect(deleteLessonComment).toHaveBeenCalledExactlyOnceWith({ tribeSlug: input.tribeSlug, commentId });
   });
 });
