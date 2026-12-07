@@ -1,3 +1,4 @@
+import { lessonCompletionResponseSchema } from "@/src/modules/courses/application/results/lesson-completion-public-dto-schema";
 import { COURSE_ENGAGEMENT_STATUS } from "@/src/modules/courses/constants/courses";
 import {
   COURSE_ROUTE_FIELD,
@@ -12,6 +13,8 @@ import {
   readUuidValue,
 } from "../../../route-helpers";
 import { runCourseRoute } from "../../../course-route-scope";
+
+const legacyLessonCompletionResponseSchema = lessonCompletionResponseSchema.omit({ lessonId: true });
 
 export async function PUT(
   request: Request,
@@ -54,10 +57,10 @@ export async function PUT(
         result.status === COURSE_ENGAGEMENT_STATUS.uncompleted
       ) {
         return createJsonResponse(
-          {
+          legacyLessonCompletionResponseSchema.parse({
             completed: result.status === COURSE_ENGAGEMENT_STATUS.completed,
             message: COURSE_ROUTE_RESPONSE.completionSavedMessage,
-          },
+          }),
           HTTP_STATUS.ok
         );
       }

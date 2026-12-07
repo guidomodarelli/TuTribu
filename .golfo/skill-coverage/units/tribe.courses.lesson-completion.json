@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "tribe.courses.lesson-completion",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Tribu",
+    "page": "Cursos",
+    "section": "Lección",
+    "subflow": "Marcar o desmarcar una lección como completada"
+  },
+  "description": "Actualiza el progreso y revierte si no se confirma el estado de la lección.",
+  "routes": [
+    "/[slug]/cursos"
+  ],
+  "entries": [
+    {
+      "path": "components/courses/tribe-courses-view/index.tsx",
+      "symbol": "useLessonCompletion"
+    },
+    {
+      "path": "lib/courses/lesson-completion-api-client.ts",
+      "symbol": "setLessonCompletionRequest"
+    },
+    {
+      "path": "app/api/trpc/[procedure]/route.ts",
+      "symbol": "POST"
+    }
+  ],
+  "dependsOn": [
+    {
+      "path": "src/modules/courses/setup.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "role": "server",
+      "symbol": "buildCoursesModule"
+    },
+    {
+      "path": "src/modules/courses/infrastructure/repositories/postgres-course-repository.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "role": "server",
+      "symbol": "PostgresCourseRepository"
+    },
+    {
+      "path": "src/modules/auth/setup.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "role": "server",
+      "symbol": "buildAuthModule"
+    },
+    {
+      "path": "src/modules/auth/infrastructure/repositories/better-auth-session-repository.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "role": "server",
+      "symbol": "BetterAuthSessionRepository"
+    },
+    {
+      "path": "src/modules/auth/infrastructure/composition/authenticated-account-provider.ts",
+      "reason": "La composición de la ruta inyecta la sesión y el repositorio de progreso de Cursos.",
+      "role": "server",
+      "symbol": "createRequestAuthenticatedAccountProvider"
+    }
+  ],
+  "origin": "curated"
+}

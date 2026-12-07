@@ -1,3 +1,4 @@
+import { LESSON_COMPLETION_COPY } from "@/src/modules/courses/constants/lesson-completion-copy";
 import { LESSON_COMMENT_COPY } from "@/src/modules/courses/constants/lesson-comment-copy";
 import { readBodyField, readStringField } from "@/app/api/request-body-fields";
 
@@ -50,12 +51,11 @@ export const COURSE_ROUTE_RESPONSE = {
   commentCreatedMessage: LESSON_COMMENT_COPY.published,
   commentDeletedMessage: LESSON_COMMENT_COPY.removed,
   commentForbiddenMessage: LESSON_COMMENT_COPY.forbidden,
-  completionSavedMessage: "Progreso guardado.",
-  completionForbiddenMessage: "No podés actualizar el progreso de esta lección.",
+  completionSavedMessage: LESSON_COMPLETION_COPY.saved,
+  completionForbiddenMessage: LESSON_COMPLETION_COPY.forbidden,
   invalidCommentMessage: LESSON_COMMENT_COPY.invalid,
   unexpectedCommentMessage: LESSON_COMMENT_COPY.unexpectedPublish,
-  unexpectedCompletionMessage:
-    "No pudimos guardar tu progreso. Intentá de nuevo.",
+  unexpectedCompletionMessage: LESSON_COMPLETION_COPY.unexpected,
 } as const;
 
 export const COURSE_ROUTE_FIELD = {
