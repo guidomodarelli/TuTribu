@@ -570,16 +570,6 @@ export type MessagePollResponse = {
   poll?: NonNullable<TribeRoundMessageResult["poll"]> | null;
 };
 
-export type CreateReplyResponse = {
-  reply?: TribeRoundReplyResult;
-  message?: string;
-};
-
-export type ListRepliesResponse = {
-  replies?: TribeRoundReplyResult[];
-  message?: string;
-};
-
 export type ToggleLikeResponse = {
   likedByViewer?: boolean;
   likeCount?: number;
@@ -900,14 +890,7 @@ export async function submitJsonRequest<ResponseBody>(
   return readJsonResponse<ResponseBody>(response);
 }
 
-export async function readJsonRequest<ResponseBody>(
-  url: string,
-  signal?: AbortSignal
-): Promise<ResponseBody> {
-  const response = await fetch(url, { signal });
 
-  return readJsonResponse<ResponseBody>(response);
-}
 
 function normalizeFormattedDateTime(formattedDateTime: string): string {
   return formattedDateTime
@@ -1547,14 +1530,24 @@ export function replaceMessageReply(
   nextReply: TribeRoundReplyResult
 ): TribeRoundMessageResult {
   const hasReplyToReplace = message.replies.some((reply) => reply.id === replyId);
+  const savedReplyAlreadyLoaded = nextReply.id !== replyId &&
+    message.replies.some((reply) => reply.id === nextReply.id);
 
-  if (!hasReplyToReplace) {
-    const hasNextReply = message.replies.some((reply) => reply.id === nextReply.id);
-
+  if (savedReplyAlreadyLoaded) {
+    // The thread can include the saved reply before its POST response arrives.
     return {
       ...message,
-      replyCount: hasNextReply ? message.replyCount : message.replyCount + 1,
-      replies: hasNextReply ? message.replies : [...message.replies, nextReply],
+      replies: message.replies
+        .filter((reply) => reply.id !== replyId)
+        .map((reply) => reply.id === nextReply.id ? nextReply : reply),
+    };
+  }
+
+  if (!hasReplyToReplace) {
+    return {
+      ...message,
+      replyCount: message.replyCount + 1,
+      replies: [...message.replies, nextReply],
     };
   }
 
