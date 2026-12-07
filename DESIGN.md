@@ -44,6 +44,13 @@ upstream components with the official CLI in the `@golfo/ui` repository, then
 version and distribute the package. Do not run the shadcn CLI in this app or
 reintroduce local copies under `components/ui`.
 
+Use the free ReUI catalog as the visual reference for new or redesigned UI.
+When an Arc UI component supplies the right interaction, adapt it to the
+compact ReUI baseline at the shared component or integration: match control
+heights, spacing, margins, padding, radii, and typography (family, size, weight,
+line height). Preserve semantics, visible focus, and hit areas. Keep the
+package and license boundaries in `docs/architecture/shared-ui-library.htm`.
+
 Compose shared components with product SCSS Modules. The library ships the [Arc](https://uiarc.dev) foundation:
 semantic color roles (`--surface`, `--surface-muted`, `--text-secondary`, `--text-muted`, `--border`,
 `--border-strong`, `--danger`…), concentric radii (`--radius-control` 18px, `--radius-panel` 26px,
@@ -70,7 +77,7 @@ spacing, tokens, interaction patterns and SCSS Module conventions.
 
 ## Typography
 
-- The product follows Arc's typography with two self-hosted typefaces (latin
+- The published theme uses two self-hosted typefaces (latin
   WOFF2 in `app/fonts`, loaded with `next/font/local`, never fetched from Google
   at runtime):
   - **Inter** (weights 400-500) is the base sans for body copy, controls,
