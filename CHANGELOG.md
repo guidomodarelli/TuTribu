@@ -14,6 +14,7 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 ### Fixed
 
+- Bienvenida abre el destino de un recurso solo después de confirmar la elección. Si falla, podés volver a elegirlo.
 - En los comentarios de Cursos, TuTribu distingue un hilo vacío de un error y conserva el borrador o el comentario si el servidor no confirma el cambio.
 - En Tu suscripción, TuTribu espera la confirmación de la cancelación antes de mostrar la membresía como cancelada.
 - En Fogón, un mensaje queda visible si TuTribu no puede confirmar su eliminación.

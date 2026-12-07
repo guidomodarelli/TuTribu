@@ -16,12 +16,13 @@ vi.mock("@golfo/ui", async () => ({
 }));
 
 const fetchMock = vi.fn();
+const WELCOME_LINK_ID = "11111111-1111-4111-8111-111111111111";
 
 function buildLinks() {
   return [
     { description: null,
       badgeLabel: "Soporte",
-      id: "11111111-1111-4111-8111-111111111111",
+      id: WELCOME_LINK_ID,
       isActive: true,
       label: "Soporte",
       message: null,
@@ -37,10 +38,9 @@ describe("TribeWelcomeSelectionModal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     global.fetch = fetchMock;
-    fetchMock.mockResolvedValue({
-      json: vi.fn(async () => ({})),
-      ok: true,
-    });
+    fetchMock.mockImplementation(async () => Response.json({
+      result: { data: { message: "Elección registrada.", welcomeLinkId: WELCOME_LINK_ID } },
+    }));
   });
 
   it("opens a destination window during the click before recording the selection", async () => {
@@ -77,16 +77,15 @@ describe("TribeWelcomeSelectionModal", () => {
 
     expect(openMock).toHaveBeenCalledWith("about:blank", "_blank");
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/tribes/matematica-pro/welcome/selections",
+      "/api/trpc/welcome.selectLink",
       expect.objectContaining({
         method: "POST",
       })
     );
 
-    resolveSelectionRequest({
-      json: vi.fn(async () => ({})),
-      ok: true,
-    });
+    resolveSelectionRequest(Response.json({
+      result: { data: { message: "Elección registrada.", welcomeLinkId: WELCOME_LINK_ID } },
+    }));
 
     await waitFor(() => {
       expect(openedWindow.location.href).toBe("https://soporte.example.com");

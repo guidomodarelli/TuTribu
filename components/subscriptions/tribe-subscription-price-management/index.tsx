@@ -42,7 +42,7 @@ import type {
   TribeMercadoPagoAccountResult,
   TribeSubscriptionPriceResult,
 } from "@/src/modules/subscriptions/application/results/tribe-subscription-price-result";
-import { SubscriptionMutationRequestError } from "@/lib/subscriptions/confirmed-subscription-mutation";
+import { MutationConfirmationError } from "@/lib/trpc/confirmed-mutation";
 import { selectFreeEntryRequest, setOpenFreeEntryRequest } from "@/lib/subscriptions/free-entry-api-client";
 import { FREE_ENTRY_COPY } from "@/src/modules/subscriptions/constants/free-entry";
 import { selectCurrentSubscriptionPriceRequest } from "@/lib/subscriptions/current-subscription-price-api-client";
@@ -1407,7 +1407,7 @@ function createAccountLabelHandlers({
       toast.success(message);
     } catch (error) {
       toast.error(
-        error instanceof SubscriptionMutationRequestError
+        error instanceof MutationConfirmationError
           ? error.message
           : MERCADO_PAGO_ACCOUNT_LABEL_COPY.unexpected
       );
@@ -1724,7 +1724,7 @@ function createPriceLifecycleHandlers(options: PriceRowActionOptions) {
       toast.success(response.message);
     } catch (error) {
       toast.error(
-        error instanceof SubscriptionMutationRequestError
+        error instanceof MutationConfirmationError
           ? error.message
           : PRICE_MANAGEMENT_COPY.fallbackMakeCurrentError
       );
@@ -1888,7 +1888,7 @@ function createFreeJoinHandlers(options: FreeJoinHandlerOptions) {
 
       toast.success(response.message);
     } catch (error) {
-      toast.error(error instanceof SubscriptionMutationRequestError ? error.message : FREE_ENTRY_COPY.currentUnexpected);
+      toast.error(error instanceof MutationConfirmationError ? error.message : FREE_ENTRY_COPY.currentUnexpected);
     } finally {
       setPendingAction(null);
     }
@@ -1912,7 +1912,7 @@ function createFreeJoinHandlers(options: FreeJoinHandlerOptions) {
       toast.success(response.message);
     } catch (error) {
       options.setIsOpenFreeJoinEnabled(previousValue);
-      toast.error(error instanceof SubscriptionMutationRequestError ? error.message : FREE_ENTRY_COPY.openJoinUnexpected);
+      toast.error(error instanceof MutationConfirmationError ? error.message : FREE_ENTRY_COPY.openJoinUnexpected);
     } finally {
       options.setIsSavingOpenFreeJoin(false);
     }
