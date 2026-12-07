@@ -78,32 +78,37 @@ const inbox: NotificationInboxResponse = {
   unreadCount: 2,
 };
 
-function respondWith(body: unknown, status = 200) {
-  (global.fetch as Mock).mockResolvedValueOnce(
-    new Response(JSON.stringify(body), {
-      headers: { "Content-Type": "application/json" },
-      status,
-    })
-  );
-}
-
+const RPC_INBOX = "/api/trpc/notifications.inbox";
 const RPC_UNREAD_COUNT = "/api/trpc/notifications.unreadCount";
 const RPC_MARK_ALL_READ = "/api/trpc/notifications.markAllRead";
+const RPC_MARK_READ = "/api/trpc/notifications.markRead";
 
-function rpcSuccess(data: unknown): Response {
-  return jsonResponse({ result: { data } });
+function respondWith(body: unknown, status = 200) {
+  (global.fetch as Mock).mockResolvedValueOnce(jsonResponse(body, status));
 }
 
 function renderCenter(initialInbox: NotificationInboxResponse | null = inbox) {
   return render(<NotificationCenter initialInbox={initialInbox} />, { wrapper: RouterProvider });
 }
 
-/** Builds a JSON response with the status the route double answers. */
+/** Builds a tRPC response at the HTTP boundary used by the notification center. */
 function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    headers: { "Content-Type": "application/json" },
-    status,
-  });
+  if (status < 400) {
+    return Response.json({ result: { data: body } }, { status });
+  }
+
+  const message = body && typeof body === "object" && "message" in body
+    ? body.message
+    : "No pudimos completar la solicitud.";
+  return Response.json({
+    error: { message, code: -32603, data: { code: "INTERNAL_SERVER_ERROR", httpStatus: status } },
+  }, { status });
+}
+
+/** Reads the selected item from the mock HTTP request body. */
+function readMarkNotificationId(init?: RequestInit): string {
+  const payload = JSON.parse(String(init?.body)) as { notificationId: string };
+  return payload.notificationId;
 }
 
 describe("NotificationCenter", () => {
@@ -135,7 +140,7 @@ describe("NotificationCenter", () => {
     const panel = await screen.findByRole("dialog", { name: "Notificaciones" });
 
     expect(global.fetch).toHaveBeenCalledWith(
-      "/api/notifications",
+      RPC_INBOX,
       expect.objectContaining({ cache: "no-store" })
     );
 
@@ -169,8 +174,8 @@ describe("NotificationCenter", () => {
       expect(screen.getByRole("button", { name: "Notificaciones, 1 sin leer" })).toBeInTheDocument()
     );
     expect(global.fetch).toHaveBeenCalledWith(
-      `/api/notifications/${FIRST_ID}`,
-      expect.objectContaining({ body: JSON.stringify({ isRead: true }), keepalive: true, method: "PATCH" })
+      RPC_MARK_READ,
+      expect.objectContaining({ body: JSON.stringify({ notificationId: FIRST_ID }), keepalive: true, method: "POST" })
     );
     expect(router.refresh).not.toHaveBeenCalled();
   });
@@ -179,14 +184,8 @@ describe("NotificationCenter", () => {
     const user = userEvent.setup();
 
     respondWith(inbox);
-    respondWith({
-      error: {
-        code: -32603,
-        data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
-        message: "No pudimos marcar la notificación como leída. Intentá de nuevo.",
-      },
-    }, 500);
-    respondWith({ result: { data: { unreadCount: 0 } } });
+    respondWith({ message: "No pudimos marcar la notificación como leída. Intentá de nuevo." }, 500);
+    respondWith({ unreadCount: 0 });
     renderCenter();
     await user.click(screen.getByRole("button", { name: "Notificaciones, 2 sin leer" }));
     await user.click(await screen.findByRole("button", { name: "Marcar todas como leídas" }));
@@ -215,15 +214,9 @@ describe("NotificationCenter", () => {
     let failPendingMarkRead: (response: Response) => void = () => {};
 
     (global.fetch as Mock).mockImplementation((url: string, init?: RequestInit) => {
-      const json = (body: unknown, status = 200) =>
-        Promise.resolve(
-          new Response(JSON.stringify(body), {
-            headers: { "Content-Type": "application/json" },
-            status,
-          })
-        );
+      const json = (body: unknown, status = 200) => Promise.resolve(jsonResponse(body, status));
 
-      if (url === "/api/notifications") {
+      if (url === RPC_INBOX) {
         return json(serverInbox);
       }
 
@@ -233,10 +226,10 @@ describe("NotificationCenter", () => {
           unreadCount: 0,
         };
 
-        return rpcSuccess({ unreadCount: 0 });
+        return jsonResponse({ unreadCount: 0 });
       }
 
-      if (url === `/api/notifications/${FIRST_ID}` && init?.method === "PATCH") {
+      if (url === RPC_MARK_READ && readMarkNotificationId(init) === FIRST_ID) {
         return new Promise<Response>((resolve) => {
           failPendingMarkRead = resolve;
         });
@@ -259,21 +252,18 @@ describe("NotificationCenter", () => {
     );
 
     const inboxLoadsBeforeFailure = (global.fetch as Mock).mock.calls.filter(
-      ([url]) => url === "/api/notifications"
+      ([url]) => url === RPC_INBOX
     ).length;
 
     await act(async () => {
       failPendingMarkRead(
-        new Response(
-          JSON.stringify({ message: "No pudimos marcar la notificación como leída. Intentá de nuevo." }),
-          { headers: { "Content-Type": "application/json" }, status: 500 }
-        )
+        jsonResponse({ message: "No pudimos marcar la notificación como leída. Intentá de nuevo." }, 500)
       );
     });
 
     await waitFor(() =>
       expect(
-        (global.fetch as Mock).mock.calls.filter(([url]) => url === "/api/notifications").length
+        (global.fetch as Mock).mock.calls.filter(([url]) => url === RPC_INBOX).length
       ).toBe(inboxLoadsBeforeFailure + 1)
     );
     expect(screen.getByRole("button", { name: "Notificaciones" })).toBeInTheDocument();
@@ -292,7 +282,7 @@ describe("NotificationCenter", () => {
     const json = jsonResponse;
 
     (global.fetch as Mock).mockImplementation((url: string, init?: RequestInit) => {
-      if (url === "/api/notifications") {
+      if (url === RPC_INBOX) {
         inboxRequestUrls.push(url);
 
         return Promise.resolve(json(serverInbox));
@@ -305,12 +295,12 @@ describe("NotificationCenter", () => {
               notifications: inbox.notifications.map((notification) => ({ ...notification, readAt })),
               unreadCount: 0,
             };
-            resolve(rpcSuccess({ unreadCount: 0 }));
+            resolve(jsonResponse({ unreadCount: 0 }));
           };
         });
       }
 
-      if (url === `/api/notifications/${FIRST_ID}` && init?.method === "PATCH") {
+      if (url === RPC_MARK_READ && readMarkNotificationId(init) === FIRST_ID) {
         return new Promise<Response>((resolve) => {
           failPendingMarkRead = resolve;
         });
@@ -355,7 +345,7 @@ describe("NotificationCenter", () => {
     const json = jsonResponse;
 
     (global.fetch as Mock).mockImplementation((url: string, init?: RequestInit) => {
-      if (url === "/api/notifications") {
+      if (url === RPC_INBOX) {
         inboxLoads += 1;
 
         if (inboxLoads === 1) {
@@ -380,7 +370,7 @@ describe("NotificationCenter", () => {
         });
       }
 
-      if (url === `/api/notifications/${FIRST_ID}` && init?.method === "PATCH") {
+      if (url === RPC_MARK_READ && readMarkNotificationId(init) === FIRST_ID) {
         return new Promise<Response>((resolve) => {
           settlePendingMarkRead = () => {
             hasCommittedMarkRead = true;
@@ -422,7 +412,7 @@ describe("NotificationCenter", () => {
     const json = jsonResponse;
 
     (global.fetch as Mock).mockImplementation((url: string, init?: RequestInit) => {
-      if (url === "/api/notifications") {
+      if (url === RPC_INBOX) {
         inboxLoads += 1;
 
         // The deferred reconcile list load fails, so only a count read can
@@ -435,16 +425,17 @@ describe("NotificationCenter", () => {
       }
 
       if (url === RPC_UNREAD_COUNT) {
-        return Promise.resolve(rpcSuccess({ unreadCount: 0 }));
+        return Promise.resolve(jsonResponse({ unreadCount: 0 }));
       }
 
-      if (init?.method === "PATCH") {
+      if (url === RPC_MARK_READ) {
         return new Promise<Response>((resolve) => {
           // The later-started mark commits first and still counts the earlier
           // uncommitted mark; the earlier one then returns the final count.
-          const unreadCountAfterCommit = url === `/api/notifications/${SECOND_ID}` ? 1 : 0;
+          const notificationId = readMarkNotificationId(init);
+          const unreadCountAfterCommit = notificationId === SECOND_ID ? 1 : 0;
 
-          markReadReleases.set(url, () => resolve(json({ unreadCount: unreadCountAfterCommit })));
+          markReadReleases.set(notificationId, () => resolve(json({ unreadCount: unreadCountAfterCommit })));
         });
       }
 
@@ -466,10 +457,10 @@ describe("NotificationCenter", () => {
     );
 
     await act(async () => {
-      markReadReleases.get(`/api/notifications/${SECOND_ID}`)?.();
+      markReadReleases.get(SECOND_ID)?.();
     });
     await act(async () => {
-      markReadReleases.get(`/api/notifications/${FIRST_ID}`)?.();
+      markReadReleases.get(FIRST_ID)?.();
     });
 
     await waitFor(() =>
@@ -491,17 +482,17 @@ describe("NotificationCenter", () => {
     const json = jsonResponse;
 
     (global.fetch as Mock).mockImplementation((url: string, init?: RequestInit) => {
-      if (url === "/api/notifications") {
+      if (url === RPC_INBOX) {
         return Promise.resolve(json(inbox));
       }
 
       if (url === RPC_UNREAD_COUNT) {
         return new Promise<Response>((resolve) => {
-          staleCountReleases.push(() => resolve(rpcSuccess({ unreadCount: 2 })));
+          staleCountReleases.push(() => resolve(jsonResponse({ unreadCount: 2 })));
         });
       }
 
-      if (url === `/api/notifications/${FIRST_ID}` && init?.method === "PATCH") {
+      if (url === RPC_MARK_READ && readMarkNotificationId(init) === FIRST_ID) {
         return new Promise<Response>((resolve) => {
           settlePendingMarkRead = () => resolve(json({ unreadCount: 1 }));
         });
@@ -535,17 +526,16 @@ describe("NotificationCenter", () => {
 
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     let releaseStalePoll: () => void = () => {};
-    const json = (body: unknown) =>
-      new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+    const json = jsonResponse;
 
     (global.fetch as Mock).mockImplementation((url: string) => {
       if (url === RPC_UNREAD_COUNT) {
         return new Promise<Response>((resolve) => {
-          releaseStalePoll = () => resolve(rpcSuccess({ unreadCount: 2 }));
+          releaseStalePoll = () => resolve(jsonResponse({ unreadCount: 2 }));
         });
       }
 
-      if (url === "/api/notifications") {
+      if (url === RPC_INBOX) {
         return Promise.resolve(json({ ...inbox, unreadCount: 3 }));
       }
 
@@ -570,18 +560,17 @@ describe("NotificationCenter", () => {
 
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     let releaseStaleInbox: () => void = () => {};
-    const json = (body: unknown) =>
-      new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+    const json = jsonResponse;
 
     (global.fetch as Mock).mockImplementation((url: string) => {
-      if (url === "/api/notifications") {
+      if (url === RPC_INBOX) {
         return new Promise<Response>((resolve) => {
           releaseStaleInbox = () => resolve(json({ ...inbox, unreadCount: 3 }));
         });
       }
 
       if (url === RPC_UNREAD_COUNT) {
-        return Promise.resolve(rpcSuccess({ unreadCount: 4 }));
+        return Promise.resolve(jsonResponse({ unreadCount: 4 }));
       }
 
       return Promise.reject(new Error(`Unexpected request ${url}`));
@@ -670,7 +659,7 @@ describe("NotificationCenter", () => {
 
   it("polls only the unread count while the tab is visible", async () => {
     vi.useFakeTimers();
-    respondWith({ result: { data: { unreadCount: 5 } } });
+    respondWith({ unreadCount: 5 });
     renderCenter();
 
     await act(async () => {
@@ -686,7 +675,7 @@ describe("NotificationCenter", () => {
 
   it("ignores an unusable response body instead of trusting it", async () => {
     vi.useFakeTimers();
-    respondWith({ result: { data: { unreadCount: "muchas" } } });
+    respondWith({ unreadCount: "muchas" });
     renderCenter();
 
     await act(async () => {
