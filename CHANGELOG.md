@@ -15,6 +15,7 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 ### Fixed
 
 - Los ajustes de logo y portada conservan el borrador si falta la confirmación de guardado. Un pedido incompleto ya no quita imágenes.
+- Si se cancela o falla la autorización de Mercado Pago, Precios muestra qué pasó y permite volver a intentar la conexión.
 
 - El catálogo de cursos muestra las acciones de gestión según tu permiso actual.
 - Al guardar Historia o Bienvenida, TuTribu muestra una indicación para comprobar los cambios si falta una confirmación válida.
