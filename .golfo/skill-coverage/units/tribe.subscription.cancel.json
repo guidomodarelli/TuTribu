@@ -8,14 +8,14 @@
     "section": null,
     "subflow": "Cancelar la suscripción"
   },
-  "description": "Cancelar la suscripción propia con confirmación.",
+  "description": "Cancelar la suscripción propia y mostrar el resultado solo tras la confirmación de Mercado Pago.",
   "routes": [
     "/[slug]/suscripcion"
   ],
   "entries": [
     {
       "path": "components/subscriptions/tribe-subscription-self-management/index.tsx",
-      "symbol": "TribeSubscriptionSelfManagement/handleCancelSubscription"
+      "symbol": "useSubscriptionCancellation"
     },
     {
       "path": "app/api/tribes/[slug]/subscriptions/current/route.ts",
