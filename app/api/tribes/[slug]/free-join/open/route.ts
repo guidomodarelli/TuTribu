@@ -6,6 +6,8 @@
  * @module tribe-open-free-join-route
  */
 
+import { setOpenFreeEntryResponseSchema } from "@/src/modules/subscriptions/application/results/free-entry-public-dto-schemas";
+import { FREE_ENTRY_COPY } from "@/src/modules/subscriptions/constants/free-entry";
 import { TRIBE_SUBSCRIPTION_PRICE_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import { revalidateTribeStoryAboutCache } from "@/src/modules/tribes/infrastructure/cache/tribe-story-about-cache-revalidation";
 import {
@@ -22,19 +24,10 @@ const OPEN_FREE_JOIN_ROUTE_LOG = {
   operation: "set-tribe-open-free-join",
 } as const;
 
-const OPEN_FREE_JOIN_ROUTE_RESPONSE = {
-  disabledMessage: "La entrada abierta quedó desactivada.",
-  enabledMessage: "La entrada abierta quedó activada.",
-  forbiddenMessage: "Solo el líder puede cambiar cómo se une la gente.",
-  invalidBodyMessage: "Revisá la opción antes de guardar.",
-  unauthorizedMessage: "Iniciá sesión para gestionar precios.",
-  unexpectedMessage: "No pudimos guardar el cambio. Intentá de nuevo.",
-} as const;
-
 const MEMBER_ROUTE_SCOPE = {
   feature: OPEN_FREE_JOIN_ROUTE_LOG.feature,
   operation: OPEN_FREE_JOIN_ROUTE_LOG.operation,
-  unauthorizedMessage: OPEN_FREE_JOIN_ROUTE_RESPONSE.unauthorizedMessage,
+  unauthorizedMessage: FREE_ENTRY_COPY.unauthorized,
 } as const;
 
 export async function PUT(
@@ -49,14 +42,14 @@ export async function PUT(
     {
       logMessage: OPEN_FREE_JOIN_ROUTE_LOG.failureMessage,
       metadata: { slug },
-      responseMessage: OPEN_FREE_JOIN_ROUTE_RESPONSE.unexpectedMessage,
+      responseMessage: FREE_ENTRY_COPY.openJoinUnexpected,
     },
     async ({ modules }) => {
       const parsedBody = await readPayloadObjectBody(request);
 
       if (!parsedBody || typeof parsedBody.enabled !== "boolean") {
         return createRouteJsonResponse(
-          { message: OPEN_FREE_JOIN_ROUTE_RESPONSE.invalidBodyMessage },
+          { message: FREE_ENTRY_COPY.invalid },
           HTTP_STATUS.badRequest
         );
       }
@@ -71,18 +64,16 @@ export async function PUT(
         revalidateTribeStoryAboutCache(slug);
 
         return createRouteJsonResponse(
-          {
-            message: enabled
-              ? OPEN_FREE_JOIN_ROUTE_RESPONSE.enabledMessage
-              : OPEN_FREE_JOIN_ROUTE_RESPONSE.disabledMessage,
+          setOpenFreeEntryResponseSchema.parse({
+            message: enabled ? FREE_ENTRY_COPY.enabled : FREE_ENTRY_COPY.disabled,
             openFreeJoinEnabled: enabled,
-          },
+          }),
           HTTP_STATUS.ok
         );
       }
 
       return createRouteJsonResponse(
-        { message: OPEN_FREE_JOIN_ROUTE_RESPONSE.forbiddenMessage },
+        { message: FREE_ENTRY_COPY.openJoinForbidden },
         HTTP_STATUS.forbidden
       );
     }

@@ -35,8 +35,11 @@ function setupRpc({ notifications, subscriptions, tribes, ...context }: RpcOverr
     },
     originAllowed: true,
     revalidateChannels: () => undefined,
+    revalidateStoryAbout: () => undefined,
     subscriptions: {
       makeTribeSubscriptionPriceCurrent: async () => ({ status: "forbidden" as const }),
+      setTribeFreeJoinAsCurrent: async () => ({ status: "forbidden" as const }),
+      setTribeOpenFreeJoin: async () => ({ status: "forbidden" as const }),
       updateTribePaymentIntegrationAccountLabel: async () => ({ status: "forbidden" as const }),
       ...subscriptions,
     },
@@ -427,17 +430,22 @@ describe("current subscription price RPC", () => {
     trial: null,
   };
 
-  it("confirms the selected price and which product changed without replacing the full row", async () => {
+  it.each([
+    { productKey: "academy" as const, invalidate: false },
+    { productKey: "membership" as const, invalidate: true },
+  ])("confirms the selected $productKey price and only invalidates Historia for membership", async ({ productKey, invalidate }) => {
     const makeTribeSubscriptionPriceCurrent = vi.fn<
       TrpcRequestContext["subscriptions"]["makeTribeSubscriptionPriceCurrent"]
-    >(async () => ({ price: savedPrice, status: "current" }));
-    const { client } = setupRpc({ subscriptions: { makeTribeSubscriptionPriceCurrent } });
+    >(async () => ({ price: { ...savedPrice, productKey }, status: "current" }));
+    const revalidateStoryAbout = vi.fn();
+    const { client } = setupRpc({ revalidateStoryAbout, subscriptions: { makeTribeSubscriptionPriceCurrent } });
 
     await expect(client.subscriptions.selectCurrentPrice.mutate(input)).resolves.toEqual({
       message: "Precio marcado como actual.",
-      price: { id: input.priceId, isCurrent: true, productKey: "academy" },
+      price: { id: input.priceId, isCurrent: true, productKey },
     });
     expect(makeTribeSubscriptionPriceCurrent).toHaveBeenCalledExactlyOnceWith(input);
+    expect(revalidateStoryAbout.mock.calls).toEqual(invalidate ? [[input.tribeSlug]] : []);
   });
 
   it("keeps the denied selection's outcome in the diagnostic cause", async () => {
@@ -468,5 +476,56 @@ describe("current subscription price RPC", () => {
     expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
       { name: "CurrentPriceSelectionError", code: "current_price_confirmation_missing" },
     ]));
+  });
+});
+
+describe("free membership entry RPC", () => {
+  const tribeSlug = "matematica-pro";
+
+  it("confirms the free choice and refreshes the public entry after saving", async () => {
+    const setTribeFreeJoinAsCurrent = vi.fn<TrpcRequestContext["subscriptions"]["setTribeFreeJoinAsCurrent"]>(
+      async () => ({ status: "current" })
+    );
+    const revalidateStoryAbout = vi.fn();
+    const { client } = setupRpc({ revalidateStoryAbout, subscriptions: { setTribeFreeJoinAsCurrent } });
+
+    await expect(client.subscriptions.selectFreeEntry.mutate({ tribeSlug })).resolves.toEqual({
+      freeJoinIsCurrent: true,
+      message: "Entrada gratis marcada como actual.",
+    });
+    expect(setTribeFreeJoinAsCurrent).toHaveBeenCalledExactlyOnceWith({ tribeSlug });
+    expect(revalidateStoryAbout).toHaveBeenCalledExactlyOnceWith(tribeSlug);
+  });
+
+  it("confirms the open entry flag and refreshes the public entry after saving", async () => {
+    const setTribeOpenFreeJoin = vi.fn<TrpcRequestContext["subscriptions"]["setTribeOpenFreeJoin"]>(
+      async () => ({ status: "current" })
+    );
+    const revalidateStoryAbout = vi.fn();
+    const { client } = setupRpc({ revalidateStoryAbout, subscriptions: { setTribeOpenFreeJoin } });
+
+    await expect(client.subscriptions.setOpenFreeEntry.mutate({ tribeSlug, enabled: true })).resolves.toEqual({
+      openFreeJoinEnabled: true,
+      message: "La entrada abierta quedó activada.",
+    });
+    expect(setTribeOpenFreeJoin).toHaveBeenCalledExactlyOnceWith({ tribeSlug, enabled: true });
+    expect(revalidateStoryAbout).toHaveBeenCalledExactlyOnceWith(tribeSlug);
+  });
+
+  it("preserves the refusal and skips public cache invalidation after rejection", async () => {
+    const revalidateStoryAbout = vi.fn();
+    const { client, observeFailure } = setupRpc({ revalidateStoryAbout });
+
+    await expect(client.subscriptions.setOpenFreeEntry.mutate({
+      tribeSlug,
+      enabled: true,
+    })).rejects.toMatchObject({
+      data: { code: "FORBIDDEN", httpStatus: 403 },
+      message: "Solo el líder puede cambiar cómo se une la gente.",
+    });
+    expect(observeFailure).toHaveBeenCalledWith(expect.arrayContaining([
+      { name: "FreeEntryUpdateError", code: "forbidden" },
+    ]));
+    expect(revalidateStoryAbout).not.toHaveBeenCalled();
   });
 });
