@@ -1,7 +1,10 @@
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 
+import { tribeSupportReadSchema, tribeSupportSaveSchema } from "@/src/modules/tribes/application/results/tribe-support-public-dto-schemas";
+
 import {
   TRIBE_SUPPORT_CHANNEL,
+  TRIBE_SUPPORT_LIMIT,
   TRIBE_SUPPORT_SAVE_STATUS,
 } from "@/src/modules/tribes/constants/tribe-support";
 import {
@@ -36,8 +39,9 @@ const SUPPORT_ROUTE_RESPONSE = {
   invalidChannelMessage:
     "Por ahora el botón de soporte solo admite WhatsApp.",
   invalidPhoneMessage: WHATSAPP_VALIDATION_MESSAGE.invalidPhone,
+  invalidMessage: "El mensaje de WhatsApp tiene que ser texto.",
   messageTooLongMessage:
-    "El mensaje no puede superar los 1000 caracteres.",
+    `El mensaje no puede superar los ${TRIBE_SUPPORT_LIMIT.messageMaxLength} caracteres.`,
   missingPhoneMessage: WHATSAPP_VALIDATION_MESSAGE.missingPhone,
   notFoundMessage: "No pudimos encontrar la tribu.",
   savedMessage: "Botón de soporte actualizado.",
@@ -47,8 +51,6 @@ const SUPPORT_ROUTE_RESPONSE = {
   unexpectedSaveMessage:
     "No pudimos guardar el botón de soporte. Intentá de nuevo.",
 } as const;
-
-const SUPPORT_MESSAGE_MAX_LENGTH = 1000;
 
 function readTrimmedText(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0
@@ -121,7 +123,7 @@ export async function GET(
       });
 
       return createRouteJsonResponse(
-        { settings: settings ? serializeSettings(settings) : null },
+        tribeSupportReadSchema.parse({ settings: settings ? serializeSettings(settings) : null }),
         HTTP_STATUS.ok
       );
     }
@@ -136,12 +138,10 @@ function createPutResultResponse(result: SaveTribeSupportResult): Response {
   switch (result.status) {
     case TRIBE_SUPPORT_SAVE_STATUS.updated:
       return createRouteJsonResponse(
-        {
+        tribeSupportSaveSchema.parse({
           message: SUPPORT_ROUTE_RESPONSE.savedMessage,
-          settings: result.settings
-            ? serializeSettings(result.settings)
-            : null,
-        },
+          settings: result.settings ? serializeSettings(result.settings) : null,
+        }),
         HTTP_STATUS.ok
       );
     case TRIBE_SUPPORT_SAVE_STATUS.notFound:
@@ -183,7 +183,11 @@ function readSupportContact(
     return { errorMessage: SUPPORT_ROUTE_RESPONSE.invalidPhoneMessage };
   }
 
-  if (message && message.length > SUPPORT_MESSAGE_MAX_LENGTH) {
+  if (parsedBody.message != null && typeof parsedBody.message !== "string") {
+    return { errorMessage: SUPPORT_ROUTE_RESPONSE.invalidMessage };
+  }
+
+  if (message && message.length > TRIBE_SUPPORT_LIMIT.messageMaxLength) {
     return { errorMessage: SUPPORT_ROUTE_RESPONSE.messageTooLongMessage };
   }
 
