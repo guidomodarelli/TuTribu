@@ -1,6 +1,7 @@
 /**
  * @file State, refs, effects, and derived values of the tribe round, wired into one controller.
  */
+import { readMessageRepliesRequest } from "@/lib/messages/tribe-message-discussion-api-client";
 import { useRouter } from "next/navigation";
 import {
   type Dispatch,
@@ -26,7 +27,6 @@ import {
   getImageDraftsFromMediaDrafts,
   getTribeRoundLocation,
   type LikeDebounceTimers,
-  type ListRepliesResponse,
   type PendingCreateMessageIntent,
   type PendingCreateMessageKey,
   type PendingLikeIntents,
@@ -34,7 +34,6 @@ import {
   type PendingPollVoteIntents,
   type PinDebounceTimers,
   type PollVoteDebounceTimers,
-  readJsonRequest,
   releaseUnreferencedImagePreviewUrls,
   type ReplyLoadStatus,
   revokeMessageImagePreviewUrl,
@@ -799,8 +798,9 @@ function useSelectedMessageRepliesLoader({
     const actionTribeSlug = tribeSlug;
     const messageId = selectedMessageRepliesId;
 
-    void readJsonRequest<ListRepliesResponse>(
+    void readMessageRepliesRequest(
       TRIBE_ROUND_ENDPOINT.reply(actionTribeSlug, messageId),
+      TRIBE_ROUND_COPY.repliesLoadError,
       controller.signal
     )
       .then((response) => {
@@ -808,10 +808,8 @@ function useSelectedMessageRepliesLoader({
           return;
         }
 
-        const replies = Array.isArray(response.replies) ? response.replies : [];
-
         setMessages((currentMessages) =>
-          applyLoadedReplies(currentMessages, messageId, replies)
+          applyLoadedReplies(currentMessages, messageId, response.replies)
         );
         setReplyLoadStatuses((currentStatuses) => ({
           ...currentStatuses,

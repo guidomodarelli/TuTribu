@@ -6,6 +6,7 @@ import { type PaginationClickEvent, toast } from "@golfo/ui";
 import { DeleteMessageRequestError, deleteTribeMessageRequest } from "@/lib/messages/tribe-message-deletion-api-client";
 import { TRIBE_MESSAGE_DELETION_COPY } from "@/src/modules/messages/constants/tribe-message-deletion";
 import { isInPageLinkClick } from "@/lib/plain-link-click";
+import { tribeMessageReplyCreationResponseSchema } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
 import { MESSAGE_MEDIA_KIND } from "@/src/modules/messages/constants/message-round";
 import type { TribeRoundMessageResult, TribeRoundReplyResult, TribeRoundResult } from "@/src/modules/messages/application/results/tribe-round-result";
 import {
@@ -16,7 +17,6 @@ import {
   COMPOSER_IMAGE_UPLOAD_STATUS,
   type ComposerFileDraft,
   type ComposerMediaDraft,
-  type CreateReplyResponse,
   getImageDraftsFromMediaDrafts,
   isPendingMessage,
   parseDateTimeLocalInputValue,
@@ -236,7 +236,7 @@ export const handleCreateReply = async (controller: TribeRoundController,
   }));
 
   try {
-    const response = await submitJsonRequest<CreateReplyResponse>(
+    const response = await submitJsonRequest<unknown>(
       TRIBE_ROUND_ENDPOINT.reply(actionTribeSlug, messageId),
       {
         content,
@@ -247,11 +247,12 @@ export const handleCreateReply = async (controller: TribeRoundController,
       return;
     }
 
-    if (!response.reply) {
-      throw new Error(TRIBE_ROUND_COPY.submitReplyError);
+    const confirmation = tribeMessageReplyCreationResponseSchema.safeParse(response);
+    if (!confirmation.success) {
+      throw new Error(TRIBE_ROUND_COPY.submitReplyError, { cause: confirmation.error });
     }
 
-    settleCreatedReply(controller, messageId, optimisticReplyId, response.reply);
+    settleCreatedReply(controller, messageId, optimisticReplyId, confirmation.data.reply);
   } catch (error) {
     if (!isCurrentAction(controller, actionToken, actionTribeSlug)) {
       return;
