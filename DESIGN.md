@@ -101,6 +101,8 @@ in the reusable component and apply it in equivalent callers.
   to distinguish levels. Check the hierarchy at the narrowest supported width
   and keep supporting text legible.
 
+See [interface component conventions](docs/conventions/interface-components.htm).
+
 ## Interaction
 
 - Use familiar controls for their intended purpose:
