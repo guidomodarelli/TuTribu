@@ -4,10 +4,12 @@
  * @module tribe-current-member-subscription-route
  */
 
-import { TRIBE_MEMBER_SUBSCRIPTION_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
+import { memberSubscriptionCancellationResponseSchema } from "@/src/modules/subscriptions/application/results/member-subscription-cancellation-public-dto-schema";
+import { readSubscriptionCancellationProduct } from "@/src/modules/subscriptions/infrastructure/api/member-subscription-cancellation-request-schema";
+import { TRIBE_MEMBER_SUBSCRIPTION_STATUS, TRIBE_SUBSCRIPTION_PRODUCT_KEY } from "@/src/modules/subscriptions/constants/subscriptions";
 import { academyCancelRenewalDtoSchema } from "@/src/modules/product-access/application/results/academy-public-dto-schemas";
 import { ACADEMY_ROUTE_COPY } from "@/src/modules/product-access/constants/academy-route-copy";
-import { createRequestModules } from "@/src/modules/setup";
+import type { createRequestModules } from "@/src/modules/setup";
 import { summarizeErrorCauses } from "@/src/modules/shared/infrastructure/observability/error-cause-summary";
 import { resolveRequestContext } from "@/src/modules/shared/infrastructure/observability/request-context";
 import { createServerLogger } from "@/src/modules/shared/infrastructure/observability/server-logger";
@@ -22,16 +24,13 @@ const CURRENT_SUBSCRIPTION_ROUTE_LOG = {
 
 const CURRENT_SUBSCRIPTION_ROUTE_RESPONSE = {
   canceledMessage: "Cancelamos tu suscripción.",
+  invalidProductMessage: "Revisá qué suscripción querés cancelar.",
   notFoundMessage: "No encontramos una suscripción vigente para cancelar.",
   providerUnavailableMessage:
     "No pudimos contactar a Mercado Pago. Intentá de nuevo más tarde.",
   unauthorizedMessage: "Iniciá sesión para gestionar tu suscripción.",
   unexpectedMessage: "No pudimos cancelar la suscripción. Intentá de nuevo.",
 } as const;
-
-/** `?product=academy` cancels the academy renewal instead of the membership. */
-const PRODUCT_QUERY_PARAM = "product";
-const ACADEMY_PRODUCT = "academy";
 
 /** The cancellation is recorded but the provider has not confirmed it yet. */
 const HTTP_STATUS_ACCEPTED = 202;
@@ -56,7 +55,10 @@ function createDeleteResultResponse(result: CancelOwnTribeMemberSubscriptionResu
   switch (result.status) {
     case TRIBE_MEMBER_SUBSCRIPTION_STATUS.canceled:
       return createJsonResponse(
-        { message: CURRENT_SUBSCRIPTION_ROUTE_RESPONSE.canceledMessage },
+        memberSubscriptionCancellationResponseSchema.parse({
+          message: CURRENT_SUBSCRIPTION_ROUTE_RESPONSE.canceledMessage,
+          status: result.status,
+        }),
         HTTP_STATUS.ok
       );
     case TRIBE_MEMBER_SUBSCRIPTION_STATUS.providerUnavailable:
@@ -133,7 +135,16 @@ export async function DELETE(
   // outage answers the same logged JSON 500 as any other failure.
   try {
     ({ slug } = await context.params);
-    const modules = await createRequestModules({
+    const product = readSubscriptionCancellationProduct(new URL(request.url).searchParams);
+    if (!product) {
+      return createJsonResponse(
+        { message: CURRENT_SUBSCRIPTION_ROUTE_RESPONSE.invalidProductMessage },
+        HTTP_STATUS.badRequest
+      );
+    }
+
+    const { createRequestModules: openRequestModules } = await import("@/src/modules/setup");
+    const modules = await openRequestModules({
       mercadoPagoWebhookVerified: true,
       requestId,
     });
@@ -148,7 +159,7 @@ export async function DELETE(
 
     viewerId = authenticatedMember.id;
 
-    if (new URL(request.url).searchParams.get(PRODUCT_QUERY_PARAM) === ACADEMY_PRODUCT) {
+    if (product === TRIBE_SUBSCRIPTION_PRODUCT_KEY.academy) {
       // Academy renewal: stops future charges only; the access already paid
       // stays until it ends, and membership, role and progress are untouched.
       const academyResult = await modules.subscriptions.useCases.cancelOwnAcademyRenewal({

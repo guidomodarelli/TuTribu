@@ -10,24 +10,29 @@ import { useRef, useState } from "react";
 import { LoaderCircleIcon, XCircleIcon } from "lucide-react";
 import { toast, Button, PresenceSwap } from "@golfo/ui";
 
+import {
+  memberSubscriptionCancellationResponseSchema,
+  subscriptionCancellationMessageSchema,
+} from "@/src/modules/subscriptions/application/results/member-subscription-cancellation-public-dto-schema";
 import { TRIBE_MEMBER_SUBSCRIPTION_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import styles from "./styles.module.scss";
 
 const SUBSCRIPTION_SELF_MANAGEMENT_COPY = {
   cancelButton: "Cancelar suscripción",
   canceledDescription:
-    "Tu suscripción fue cancelada y el acceso a la tribu quedó removido.",
+    "Esta suscripción ya no genera cobros futuros.",
   canceledTitle: "Suscripción cancelada",
   confirmButton: "Confirmar cancelación",
   confirmMessage:
-    "Confirmá la cancelación para aplicar el cambio en Mercado Pago y remover el acceso.",
+    "Confirmá la cancelación para detener el cobro recurrente en Mercado Pago.",
   description:
-    "Podés cancelar tu suscripción mensual. El cambio se aplica en Mercado Pago y remueve tu acceso a la tribu.",
+    "Podés cancelar tu suscripción mensual. Si tu acceso a la tribu depende de esa suscripción, se desactiva al cancelar.",
   errorFallback: "No pudimos cancelar la suscripción. Intentá de nuevo.",
   eyebrow: "Suscripción",
   keepButton: "Mantener suscripción",
   statusLabel: "Estado",
   title: "Gestionar suscripción",
+  unconfirmed: "No pudimos confirmar la cancelación. Actualizá la pantalla para comprobar el estado.",
 } as const;
 
 const SUBSCRIPTION_STATUS_COPY = {
@@ -51,10 +56,6 @@ const SUBSCRIPTION_SELF_MANAGEMENT_REQUEST = {
 type TribeSubscriptionSelfManagementProps = {
   subscriptionStatus: keyof typeof SUBSCRIPTION_STATUS_COPY;
   tribeSlug: string;
-};
-
-type SubscriptionCancellationResponse = {
-  message?: string;
 };
 
 /**
@@ -108,34 +109,37 @@ function useSubscriptionCancellation(tribeSlug: string) {
     setIsCanceling(true);
     setStatusMessage(SUBSCRIPTION_SELF_MANAGEMENT_COPY.confirmMessage);
 
+    const reportCancellationFailure = (message: string) => {
+      setStatusMessage(message);
+      toast.error(message);
+    };
+
     try {
       const response = await fetch(buildCurrentSubscriptionEndpoint(tribeSlug), {
         method: SUBSCRIPTION_SELF_MANAGEMENT_REQUEST.deleteMethod,
       });
-      const body = (await response.json().catch(() => ({}))) as
-        SubscriptionCancellationResponse;
+      const body: unknown = await response.json().catch(() => null);
 
       if (!response.ok) {
-        throw new Error(
-          body.message ?? SUBSCRIPTION_SELF_MANAGEMENT_COPY.errorFallback
+        const failure = subscriptionCancellationMessageSchema.safeParse(body);
+        reportCancellationFailure(
+          failure.success ? failure.data.message : SUBSCRIPTION_SELF_MANAGEMENT_COPY.errorFallback
         );
+        return;
       }
 
-      const message =
-        body.message ?? SUBSCRIPTION_SELF_MANAGEMENT_COPY.canceledDescription;
+      const cancellation = memberSubscriptionCancellationResponseSchema.safeParse(body);
+      if (!cancellation.success) {
+        reportCancellationFailure(SUBSCRIPTION_SELF_MANAGEMENT_COPY.unconfirmed);
+        return;
+      }
 
       setHasCanceled(true);
       setIsConfirmingCancellation(false);
-      setStatusMessage(message);
-      toast.success(message);
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : SUBSCRIPTION_SELF_MANAGEMENT_COPY.errorFallback;
-
-      setStatusMessage(message);
-      toast.error(message);
+      setStatusMessage(cancellation.data.message);
+      toast.success(cancellation.data.message);
+    } catch {
+      reportCancellationFailure(SUBSCRIPTION_SELF_MANAGEMENT_COPY.unconfirmed);
     } finally {
       isCancelingRef.current = false;
       setIsCanceling(false);
