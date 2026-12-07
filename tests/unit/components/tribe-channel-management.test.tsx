@@ -438,136 +438,62 @@ describe("TribeChannelManagement", () => {
     });
   });
 
-  it("deletes without a destination and never offers a deleted channel as target", async () => {
-    (global.fetch as Mock)
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ message: "Canal eliminado." }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ message: "Canal eliminado." }),
-      });
+  it("requires at least one channel without sending a deletion the server rejects", async () => {
+    (global.fetch as Mock).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ message: "Canal eliminado." }),
+    });
 
     const user = userEvent.setup();
+    render(<TribeChannelManagement channels={channels} tribeSlug="matematica-pro" />);
 
-    render(
-      <TribeChannelManagement
-        channels={channels}
-        tribeSlug="matematica-pro"
-      />
-    );
-
-    await user.click(
-      within(getChannelItem("Ronda")).getByRole("button", { name: "Eliminar" })
-    );
-    await user.click(
-      await screen.findByRole("button", { name: "Eliminar canal" })
-    );
-
-    await waitFor(() => {
-      expect(screen.queryByDisplayValue("Ronda")).not.toBeInTheDocument();
-    });
+    await user.click(within(getChannelItem("Ronda")).getByRole("button", { name: "Eliminar" }));
+    await user.click(await screen.findByRole("button", { name: "Eliminar canal" }));
+    await waitFor(() => expect(screen.queryByDisplayValue("Ronda")).not.toBeInTheDocument());
     expect((global.fetch as Mock).mock.calls[0][1].body).toBeUndefined();
 
-    await user.click(
-      within(getChannelItem("Recursos")).getByRole("button", {
-        name: "Eliminar",
-      })
-    );
-
-    expect(
-      await screen.findByRole("heading", { name: "¿Eliminar el canal Recursos?" })
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("combobox", { name: "Mover mensajes a" })
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByText("Es el único canal: no hay otro al que mover sus mensajes.")
-    ).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Eliminar canal" }));
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(2);
-    });
-    expect((global.fetch as Mock).mock.calls[1][1].body).toBeUndefined();
+    await user.click(within(getChannelItem("Recursos")).getByRole("button", { name: "Eliminar" }));
+    expect(screen.getByText("La tribu necesita al menos un canal.")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Mover mensajes a" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Eliminar canal" })).toBeDisabled();
+    expect(global.fetch).toHaveBeenCalledOnce();
   });
 
-  it("confirms each operation with a channel message when the server omits one", async () => {
-    (global.fetch as Mock)
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          channel: {
-            accessScope: "tribemates",
-            emoji: "⭐",
-            id: "channel-news",
-            name: "Novedades",
-            slug: "novedades",
-            sortOrder: 30,
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({}),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({}),
-      });
+  it("preserves the draft instead of confirming a save without an updated channel", async () => {
+    (global.fetch as Mock).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ message: "Canal actualizado." }),
+    });
     const user = userEvent.setup();
+    render(<TribeChannelManagement channels={channels} tribeSlug="matematica-pro" />);
 
-    render(
-      <TribeChannelManagement
-        channels={channels}
-        tribeSlug="matematica-pro"
-      />
-    );
+    const row = getChannelItem("Ronda");
+    await user.type(within(row).getByRole("textbox", { name: "Nombre" }), " general");
+    await user.click(within(row).getByRole("button", { name: "Guardar" }));
 
-    const createForm = getCreateForm();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+      "No pudimos confirmar el cambio en los canales. Actualizá la pantalla para comprobarlo."
+    ));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(within(row).getByText("Cambios sin guardar")).toBeInTheDocument();
+  });
 
-    await user.type(
-      within(createForm).getByRole("textbox", { name: "Nombre" }),
-      "Novedades"
-    );
-    await user.click(
-      within(createForm).getByRole("button", { name: "Elegir ícono" })
-    );
-    await user.click(screen.getByRole("button", { name: "Elegir estrella" }));
-    await user.click(screen.getByRole("button", { name: "Crear canal" }));
-
-    await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith("Canal creado.");
+  it("keeps the channel visible when deletion returns an unusable confirmation", async () => {
+    (global.fetch as Mock).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({}),
     });
+    const user = userEvent.setup();
+    render(<TribeChannelManagement channels={channels} tribeSlug="matematica-pro" />);
 
-    const rondaChannelItem = getChannelItem("Ronda");
+    await user.click(within(getChannelItem("Recursos")).getByRole("button", { name: "Eliminar" }));
+    await user.click(await screen.findByRole("button", { name: "Eliminar canal" }));
 
-    await user.type(
-      within(rondaChannelItem).getByRole("textbox", { name: "Nombre" }),
-      " general"
-    );
-    await user.click(
-      within(rondaChannelItem).getByRole("button", { name: "Guardar" })
-    );
-
-    await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith("Canal actualizado.");
-    });
-
-    await user.click(
-      within(getChannelItem("Recursos")).getByRole("button", {
-        name: "Eliminar",
-      })
-    );
-    await user.click(
-      await screen.findByRole("button", { name: "Eliminar canal" })
-    );
-
-    await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith("Canal eliminado.");
-    });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+      "No pudimos confirmar el cambio en los canales. Actualizá la pantalla para comprobarlo."
+    ));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue("Recursos")).toBeInTheDocument();
   });
 
   it("keeps a pending deletion locked while another channel finishes saving", async () => {
@@ -619,6 +545,7 @@ describe("TribeChannelManagement", () => {
         ok: true,
         json: async () => ({
           channel: { ...channels[0], name: "Ronda general" },
+          message: "Canal actualizado.",
         }),
       });
     });
@@ -627,7 +554,7 @@ describe("TribeChannelManagement", () => {
     expect(global.fetch).toHaveBeenCalledTimes(2);
 
     await act(async () => {
-      resolveDelete({ ok: true, json: async () => ({}) });
+      resolveDelete({ ok: true, json: async () => ({ message: "Canal eliminado." }) });
     });
 
     await waitFor(() => {

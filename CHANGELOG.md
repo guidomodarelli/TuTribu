@@ -14,6 +14,8 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 ### Fixed
 
+- En Canales, TuTribu explica por qué no se puede eliminar el último canal y confirma los cambios solo cuando recibe una respuesta válida.
+
 - El catálogo de cursos muestra las acciones de gestión según tu permiso actual.
 - Al guardar Historia o Bienvenida, TuTribu muestra una indicación para comprobar los cambios si falta una confirmación válida.
 - La gestión de academia espera una confirmación válida al revocar una bonificación.
