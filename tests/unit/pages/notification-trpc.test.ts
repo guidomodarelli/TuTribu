@@ -8,13 +8,23 @@ import { ROUTES } from "@/src/constants/routes";
 
 const RPC_URL = "https://tutribu.example.test" + ROUTES.api.trpc;
 
-function setupRpc(context: Partial<TrpcRequestContext> = {}) {
+type RpcOverrides = Partial<Omit<TrpcRequestContext, "notifications">> & {
+  notifications?: Partial<TrpcRequestContext["notifications"]>;
+};
+
+const NOTIFICATION_ID = "af24233e-0299-4db8-b036-3bc0d81db363";
+
+function setupRpc({ notifications, ...context }: RpcOverrides = {}) {
   const getUnreadNotificationCount = vi.fn(async () => ({ unreadCount: 3 }));
   const markAllNotificationsRead = vi.fn(async () => ({ unreadCount: 0 }));
+  const getNotificationInbox = vi.fn(async () => ({ notifications: [], unreadCount: 3 }));
+  const markNotificationRead = vi.fn<TrpcRequestContext["notifications"]["markNotificationRead"]>(
+    async () => ({ status: "marked", unreadCount: 2 })
+  );
   const routerContext = {
     authenticated: true,
     originAllowed: true,
-    notifications: { getUnreadNotificationCount, markAllNotificationsRead },
+    notifications: { getNotificationInbox, getUnreadNotificationCount, markAllNotificationsRead, markNotificationRead, ...notifications },
     ...context,
   };
   const client = createTRPCClient({
@@ -33,7 +43,7 @@ function setupRpc(context: Partial<TrpcRequestContext> = {}) {
     ],
   });
 
-  return { client, getUnreadNotificationCount, markAllNotificationsRead };
+  return { client, getUnreadNotificationCount, markAllNotificationsRead, markNotificationRead };
 }
 
 describe("notification RPC", () => {
@@ -44,6 +54,35 @@ describe("notification RPC", () => {
     await expect(client.notifications.markAllRead.mutate()).resolves.toEqual({ unreadCount: 0 });
     expect(getUnreadNotificationCount).toHaveBeenCalledOnce();
     expect(markAllNotificationsRead).toHaveBeenCalledOnce();
+  });
+
+  it("loads the inbox and passes the requested notification to the own-recipient write", async () => {
+    const { client, markNotificationRead } = setupRpc();
+
+    await expect(client.notifications.inbox.query()).resolves.toEqual({ notifications: [], unreadCount: 3 });
+    await expect(client.notifications.markRead.mutate({ notificationId: NOTIFICATION_ID }))
+      .resolves.toEqual({ unreadCount: 2 });
+    expect(markNotificationRead).toHaveBeenCalledExactlyOnceWith({ notificationId: NOTIFICATION_ID });
+  });
+
+  it("rejects an invalid notification id before calling the write", async () => {
+    const { client, markNotificationRead } = setupRpc();
+
+    await expect(client.notifications.markRead.mutate({ notificationId: "invalid" })).rejects.toMatchObject({
+      data: { code: "BAD_REQUEST", httpStatus: 400 },
+    });
+    expect(markNotificationRead).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 when the member cannot see the selected notification", async () => {
+    const { client } = setupRpc({
+      notifications: { markNotificationRead: async () => ({ status: "not_found" }) },
+    });
+
+    await expect(client.notifications.markRead.mutate({ notificationId: NOTIFICATION_ID })).rejects.toMatchObject({
+      data: { code: "NOT_FOUND", httpStatus: 404 },
+      message: "No encontramos esa notificación.",
+    });
   });
 
   it("rejects calls without an authenticated member before touching their inbox", async () => {
