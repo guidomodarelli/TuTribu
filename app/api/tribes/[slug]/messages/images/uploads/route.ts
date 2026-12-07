@@ -1,3 +1,4 @@
+import { messageImageUploadReservationSchema } from "@/src/modules/shared/application/results/attachment-upload-reservation-schemas";
 import { MESSAGE_MUTATION_STATUS } from "@/src/modules/messages/constants/message-round";
 import {
   createRouteJsonResponse,
@@ -49,11 +50,11 @@ export async function POST(
       switch (result.status) {
         case MESSAGE_MUTATION_STATUS.created:
           return createRouteJsonResponse(
-            {
+            messageImageUploadReservationSchema.parse({
               assetId: result.assetId,
               imageId: result.imageId,
               uploadUrl: result.uploadUrl,
-            },
+            }),
             HTTP_STATUS.created
           );
         case MESSAGE_MUTATION_STATUS.notFound:
