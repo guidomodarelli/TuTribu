@@ -1,3 +1,5 @@
+import { tribeIdentityMessageSchema, tribeImageReservationSchema } from "@/src/modules/tribes/application/results/tribe-identity-public-dto-schemas";
+
 const TRIBE_IMAGES_ROUTE = {
   apiPrefix: "/api/tribes/",
   imagesSegment: "/images",
@@ -38,29 +40,13 @@ export function buildTribeImagesEndpoint(tribeSlug: string): string {
 export async function readTribeImageReservation(
   reserveResponse: Response
 ): Promise<{ message?: string; reservation: TribeImageReservation | null }> {
-  const reserveBody = (await reserveResponse.json().catch(() => ({}))) as {
-    deliveryUrl?: string;
-    imageId?: string;
-    message?: string;
-    uploadUrl?: string;
-  };
-
-  if (
-    !reserveResponse.ok ||
-    !reserveBody.uploadUrl ||
-    !reserveBody.deliveryUrl ||
-    !reserveBody.imageId
-  ) {
-    return { message: reserveBody.message, reservation: null };
-  }
+  const body: unknown = await reserveResponse.json().catch(() => null);
+  const message = tribeIdentityMessageSchema.safeParse(body);
+  const reservation = tribeImageReservationSchema.safeParse(body);
 
   return {
-    message: reserveBody.message,
-    reservation: {
-      deliveryUrl: reserveBody.deliveryUrl,
-      imageId: reserveBody.imageId,
-      uploadUrl: reserveBody.uploadUrl,
-    },
+    message: message.success ? message.data.message : undefined,
+    reservation: reserveResponse.ok && reservation.success ? reservation.data : null,
   };
 }
 

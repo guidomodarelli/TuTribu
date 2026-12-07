@@ -114,13 +114,25 @@ describe("Tribe settings routes", () => {
     expect(saveTribeIdentity).not.toHaveBeenCalled();
   });
 
+  it.each([
+    {},
+    { logoUrl: "https://images.example.com/logo.png" },
+    { coverUrl: null, logoUrl: false },
+    { coverUrl: [], logoUrl: null },
+  ])("rejects incomplete or malformed identity before writing any changes", async (body) => {
+    const response = await saveSettings(buildRequest(body), buildContext());
+
+    expect(response.status).toBe(400);
+    expect(saveTribeIdentity).not.toHaveBeenCalled();
+  });
+
   it("returns forbidden when the viewer is not the leader", async () => {
     saveTribeIdentity.mockResolvedValue({
       identity: null,
       status: TRIBE_IMAGE_SAVE_STATUS.forbidden,
     });
 
-    const response = await saveSettings(buildRequest({}), buildContext());
+    const response = await saveSettings(buildRequest({ logoUrl: null, coverUrl: null }), buildContext());
 
     expect(response.status).toBe(403);
   });
