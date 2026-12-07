@@ -43,6 +43,15 @@ code, kbd { padding: 1px 5px; border-radius: 3px; background: #f0ede6; font: 12p
     <p>Distinguí el título de pantalla, los encabezados de sección, las etiquetas de campo y el texto auxiliar mediante la escala tipográfica, el peso, el color y el espaciado del producto. Verificá que los cuatro niveles se reconozcan de un vistazo y que el texto secundario siga siendo legible.</p>
     <p>Comprobá la jerarquía en los anchos admitidos, incluido el más angosto. Para los criterios de composición, consultá la <a href="mobile-layout.htm">convención de layout móvil</a>.</p>
   </section>
+
+  <section aria-labelledby="verification">
+    <h2 id="verification">Verificaciones</h2>
+    <ul>
+      <li>El lint bloquea imports directos de primitivas de interfaz en código de producto. El <code>Sidebar rail</code> conserva su excepción para <code>radix-ui</code>.</li>
+      <li>La suite de CI compara en Chromium los estilos calculados de los componentes compartidos, incluidos los niveles del texto y la altura, el radio y el padding de los controles. Usa las hojas publicadas de <code>@golfo/ui</code> en un ancho móvil y otro de escritorio.</li>
+      <li>En un editor en línea real, la suite comprueba que cancelar conserva el valor guardado y no envía una escritura. Cuando un flujo incorpore un alta cancelable, verificá también que descartar su borrador no cree el elemento.</li>
+    </ul>
+  </section>
 </main>
 </body>
 </html>

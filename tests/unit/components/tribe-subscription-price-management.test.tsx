@@ -226,15 +226,20 @@ describe("TribeSubscriptionPriceManagement", () => {
     });
     await user.click(screen.getByRole("button", { name: "Editar" }));
 
-    expect(screen.getByLabelText("Nuevo nombre")).toHaveFocus();
+    const nameField = screen.getByLabelText("Nuevo nombre");
+    expect(nameField).toHaveFocus();
     expect(screen.getByRole("button", { name: "Editar" })).toHaveAttribute(
       "aria-expanded",
       "true"
     );
+    await user.clear(nameField);
+    await user.type(nameField, "Borrador descartado");
 
     await user.keyboard("{Escape}");
 
     expect(screen.queryByLabelText("Nuevo nombre")).not.toBeInTheDocument();
+    expect(screen.getByText(activePrice.name)).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("Borrador descartado")).not.toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Editar" })).toHaveFocus();
     });

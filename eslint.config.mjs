@@ -6,6 +6,14 @@ import { createEslintConfig } from "@golfo/lint/eslint";
  */
 const FORBIDDEN_IMPORTS = ["@/src/features/*", "src/features/*", "@/components/ui/*", "@golfo/ui/*", "!@golfo/ui/hooks"];
 
+/** Vendor primitives are composed upstream in Golfo UI. The licensed sidebar has a single exception. */
+const VENDOR_UI_IMPORTS = ["radix-ui", "radix-ui/*", "@radix-ui/*", "@base-ui/*", "sonner", "sonner/*"];
+
+const vendorUiRestriction = (allowSidebarRadix = false) => ({
+  group: allowSidebarRadix ? VENDOR_UI_IMPORTS.filter((name) => name !== "radix-ui") : VENDOR_UI_IMPORTS,
+  message: "Usá el componente compartido de @golfo/ui en lugar de importar la primitiva directamente.",
+});
+
 /** Composition roots (`setup`), which only the app wiring may import, never the modules' own layers. */
 const MODULE_SETUP_IMPORTS = [
   "@/src/modules/setup",
@@ -33,17 +41,26 @@ export default [
   { ignores: IGNORED_PATHS },
   { files: ["**/*.{ts,tsx}"], rules: restrictImports(FORBIDDEN_IMPORTS) },
   {
+    files: ["{app,components,src}/**/*.{ts,tsx}"],
+    rules: restrictImports([{ group: FORBIDDEN_IMPORTS }, vendorUiRestriction()]),
+  },
+  {
+    files: ["components/app-rail/app-rail-shell/index.tsx"],
+    rules: restrictImports([{ group: FORBIDDEN_IMPORTS }, vendorUiRestriction(true)]),
+  },
+  {
     files: ["components/providers/app-providers/app-ui-provider.tsx"],
-    rules: restrictImports([...FORBIDDEN_IMPORTS, "!@golfo/ui/next"]),
+    rules: restrictImports([{ group: [...FORBIDDEN_IMPORTS, "!@golfo/ui/next"] }, vendorUiRestriction()]),
   },
   {
     files: ["src/modules/*/{application,domain,infrastructure,presentation}/**/*.{ts,tsx}"],
-    rules: restrictImports([{ group: [...FORBIDDEN_IMPORTS, ...MODULE_SETUP_IMPORTS] }, RELATIVE_SETUP_IMPORT]),
+    rules: restrictImports([{ group: [...FORBIDDEN_IMPORTS, ...MODULE_SETUP_IMPORTS] }, vendorUiRestriction(), RELATIVE_SETUP_IMPORT]),
   },
   {
     files: ["src/modules/siteping/**/*.{ts,tsx}"],
     rules: restrictImports([
       { group: [...FORBIDDEN_IMPORTS, ...MODULE_SETUP_IMPORTS, "@siteping/widget"] },
+      vendorUiRestriction(),
       RELATIVE_SETUP_IMPORT,
     ]),
   },
