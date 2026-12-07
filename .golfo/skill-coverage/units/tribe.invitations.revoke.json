@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "id": "tribe.invitations.revoke",
+  "kind": "ui-flow",
+  "hierarchy": {
+    "module": "Tribu",
+    "page": "Invitaciones",
+    "section": "Enlaces",
+    "subflow": "Revocar una invitación"
+  },
+  "description": "Solicita confirmación de la app y solo retira de la lista el enlace cuya revocación se confirma mediante tRPC.",
+  "routes": [
+    "/[slug]/invitaciones"
+  ],
+  "entries": [
+    {
+      "path": "components/tribes/tribe-invitation-management/index.tsx",
+      "symbol": "useRevokeInvitationDialog"
+    },
+    {
+      "path": "app/api/trpc/[procedure]/route.ts",
+      "symbol": "POST"
+    }
+  ],
+  "dependsOn": [
+    {
+      "path": "src/modules/tribes/setup.ts",
+      "role": "server",
+      "symbol": "buildTribesModule",
+      "reason": "Dependencia de la composición de autenticación y revocación del enlace."
+    },
+    {
+      "path": "src/modules/tribes/infrastructure/repositories/postgres-tribe-invitation-repository.ts",
+      "role": "server",
+      "symbol": "PostgresTribeInvitationRepository",
+      "reason": "Dependencia de la composición de autenticación y revocación del enlace."
+    },
+    {
+      "path": "src/modules/auth/setup.ts",
+      "role": "server",
+      "symbol": "buildAuthModule",
+      "reason": "Dependencia de la composición de autenticación y revocación del enlace."
+    },
+    {
+      "path": "src/modules/auth/infrastructure/repositories/better-auth-session-repository.ts",
+      "role": "server",
+      "symbol": "BetterAuthSessionRepository",
+      "reason": "Dependencia de la composición de autenticación y revocación del enlace."
+    },
+    {
+      "path": "src/modules/auth/infrastructure/composition/authenticated-account-provider.ts",
+      "role": "server",
+      "symbol": "createRequestAuthenticatedAccountProvider",
+      "reason": "Dependencia de la composición de autenticación y revocación del enlace."
+    }
+  ],
+  "origin": "curated"
+}

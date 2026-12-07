@@ -17,12 +17,14 @@ vi.mock("@golfo/ui", async () => ({
   },
 }));
 
+const INVITATION_ID = "1e90b2de-cc47-4c46-b7d7-6d778275ba90";
+
 const baseInvitation = {
   campaignName: null,
   channel: null,
   createdAt: "2026-04-26T07:00:00.000Z",
   createdByName: "Grace Hopper",
-  id: "invitation-1",
+  id: INVITATION_ID,
   invitationUrl:
     "https://tutribu.example.com/matematica-pro/invitar/token",
   referrerHandle: null,
@@ -121,12 +123,9 @@ describe("TribeInvitationManagement", () => {
   it("asks for confirmation before revoking an active invitation", async () => {
     const user = userEvent.setup();
 
-    (global.fetch as Mock).mockResolvedValueOnce({
-      json: async () => ({
-        message: "Invitación revocada.",
-      }),
-      ok: true,
-    });
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({
+      result: { data: { message: "Invitación revocada.", status: "revoked" } },
+    }));
 
     render(
       <TribeInvitationManagement
@@ -149,8 +148,11 @@ describe("TribeInvitationManagement", () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        "/api/tribes/matematica-pro/invitations/invitation-1",
-        expect.objectContaining({ method: "DELETE" })
+        "/api/trpc/invitations.revoke",
+        expect.objectContaining({
+          body: JSON.stringify({ tribeSlug: "matematica-pro", invitationId: INVITATION_ID }),
+          method: "POST",
+        })
       );
     });
     expect(
@@ -162,6 +164,29 @@ describe("TribeInvitationManagement", () => {
       ).not.toBeInTheDocument();
     });
     expect(toast.success).toHaveBeenCalledWith("Invitación revocada.");
+  });
+
+  it("keeps a link visible when the server does not confirm revocation", async () => {
+    const user = userEvent.setup();
+    (global.fetch as Mock).mockResolvedValueOnce(Response.json({ result: { data: {} } }));
+
+    render(
+      <TribeInvitationManagement
+        availablePrices={[]}
+        canManagePrices
+        invitations={[baseInvitation]}
+        tribeSlug="matematica-pro"
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Más acciones" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Revocar" }));
+    await user.click(await screen.findByRole("button", { name: "Revocar link" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(screen.getByRole("list", { name: "Invitaciones activas", hidden: true })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "¿Revocar este link?" })).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("changes the plan associated with an existing invitation", async () => {
@@ -199,7 +224,7 @@ describe("TribeInvitationManagement", () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        "/api/tribes/matematica-pro/invitations/invitation-1/subscription-association",
+        `/api/tribes/matematica-pro/invitations/${INVITATION_ID}/subscription-association`,
         expect.objectContaining({
           body: JSON.stringify({
             subscriptionAssociation: { type: "free" },
@@ -476,7 +501,7 @@ describe("TribeInvitationManagement", () => {
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
-        "/api/tribes/matematica-pro/invitations/invitation-1",
+        `/api/tribes/matematica-pro/invitations/${INVITATION_ID}`,
         expect.objectContaining({
           body: JSON.stringify({
             campaignName: "Lanzamiento mayo",

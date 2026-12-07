@@ -16,7 +16,7 @@ import { toast, Badge, Button, Dialog, DialogContent, DropdownMenu, Input, Selec
 import { isTRPCClientError } from "@trpc/client";
 
 import { browserTrpc } from "@/lib/trpc/browser-client";
-import { tribeInvitationCreationResponseSchema } from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
+import { tribeInvitationCreationResponseSchema, tribeInvitationRevocationResponseSchema } from "@/src/modules/tribes/application/results/tribe-invitation-public-dto-schemas";
 import type { TribeInvitationSubscriptionAssociation } from "@/src/modules/tribes/domain/value-objects/tribe-invitation-subscription-association";
 import type { AppRouter } from "@/app/api/trpc/router";
 import { HTTP_STATUS } from "@/app/api/route-http-status";
@@ -51,7 +51,6 @@ const INVITATION_MANAGEMENT_COPY = {
   referrerHandleInvalidError:
     "Usá letras, números, puntos, guiones o guion bajo, con @ opcional al inicio.",
   referrerHandleTooLongError: `El referente puede tener hasta ${REFERRAL_METADATA_LIMIT.referrerHandleMaxLength} caracteres.`,
-  revokedMessage: "Invitación revocada.",
   revokingButton: "Revocando…",
   savingButton: "Guardando…",
   changePlanButton: "Cambiar plan",
@@ -128,7 +127,6 @@ const INVITATION_MANAGEMENT_ROUTE = {
 const INVITATION_MANAGEMENT_REQUEST = {
   buttonType: "button",
   dateStyle: "medium",
-  deleteMethod: "DELETE",
   dangerBadgeTone: "danger",
   dangerVariant: "danger",
   iconSize: "sm",
@@ -1211,6 +1209,32 @@ function useEditReferralDialog({
   return { candidateId, handleOpenChange, handleSubmit, inProgress, openDialog, referralMetadata, referralMetadataErrors, setReferralMetadata };
 }
 
+/**
+ * Verifies that the revocation was confirmed before the browser removes the link.
+ */
+async function revokeInvitationRequest(
+  input: Parameters<typeof browserTrpc.invitations.revoke.mutate>[0]
+) {
+  let response: unknown;
+  try {
+    response = await browserTrpc.invitations.revoke.mutate(input);
+  } catch (error) {
+    const message = isTRPCClientError<AppRouter>(error) && error.data
+      ? error.message
+      : INVITATION_MANAGEMENT_COPY.fallbackRevokeError;
+    throw new InvitationRequestError(message, { cause: error });
+  }
+
+  const confirmation = tribeInvitationRevocationResponseSchema.safeParse(response);
+  if (!confirmation.success) {
+    throw new InvitationRequestError(
+      "No pudimos confirmar la revocación. Actualizá la pantalla para comprobarla.",
+      { cause: confirmation.error }
+    );
+  }
+  return confirmation.data;
+}
+
 /** State and confirmation of the dialog that revokes a link. */
 function useRevokeInvitationDialog({
   pendingInvitationId,
@@ -1226,18 +1250,12 @@ function useRevokeInvitationDialog({
       invitationId,
       INVITATION_MANAGEMENT_COPY.fallbackRevokeError,
       async () => {
-        const response = await submitInvitationRequest(
-          buildInvitationEndpoint(tribeSlug, invitationId),
-          INVITATION_MANAGEMENT_REQUEST.deleteMethod,
-          INVITATION_MANAGEMENT_COPY.fallbackRevokeError
-        );
+        const response = await revokeInvitationRequest({ tribeSlug, invitationId });
 
         setInvitationItems((currentItems) =>
           currentItems.filter((invitation) => invitation.id !== invitationId)
         );
-        toast.success(
-          response.message ?? INVITATION_MANAGEMENT_COPY.revokedMessage
-        );
+        toast.success(response.message);
         setCandidateId(null);
       }
     );

@@ -1,4 +1,4 @@
-import { TRIBE_INVITATION_STATUS } from "@/src/modules/tribes/constants/tribe-invitations";
+import { TRIBE_INVITATION_REVOCATION_COPY, TRIBE_INVITATION_STATUS } from "@/src/modules/tribes/constants/tribe-invitations";
 import { resolvePublicAppBaseUrl } from "@/src/modules/shared/infrastructure/backend/public-app-base-url";
 import {
   createRouteJsonResponse,
@@ -23,8 +23,6 @@ const INVITATION_ROUTE_RESPONSE = {
   invalidInputMessage:
     "Revisá el canal, la campaña y el referente antes de guardar.",
   metadataUpdatedMessage: "Canal de referido actualizado.",
-  notFoundMessage: "No pudimos encontrar la invitación.",
-  revokedMessage: "Invitación revocada.",
   unauthorizedMessage: "Iniciá sesión para gestionar invitaciones.",
   unexpectedMessage: "No pudimos revocar la invitación. Intentá de nuevo.",
   unexpectedMetadataMessage:
@@ -52,7 +50,7 @@ function createPatchResultResponse(result: UpdateTribeInvitationReferralMetadata
       );
     case TRIBE_INVITATION_STATUS.notFound:
       return createRouteJsonResponse(
-        { message: INVITATION_ROUTE_RESPONSE.notFoundMessage },
+        { message: TRIBE_INVITATION_REVOCATION_COPY.notFound },
         HTTP_STATUS.notFound
       );
     case TRIBE_INVITATION_STATUS.forbidden:
@@ -137,12 +135,12 @@ export async function DELETE(
       switch (result.status) {
         case TRIBE_INVITATION_STATUS.revoked:
           return createRouteJsonResponse(
-            { message: INVITATION_ROUTE_RESPONSE.revokedMessage },
+            { message: TRIBE_INVITATION_REVOCATION_COPY.revoked },
             HTTP_STATUS.ok
           );
         case TRIBE_INVITATION_STATUS.notFound:
           return createRouteJsonResponse(
-            { message: INVITATION_ROUTE_RESPONSE.notFoundMessage },
+            { message: TRIBE_INVITATION_REVOCATION_COPY.notFound },
             HTTP_STATUS.notFound
           );
         case TRIBE_INVITATION_STATUS.forbidden:
