@@ -1,3 +1,4 @@
+import { subscriptionPriceDeletionResponseSchema } from "@/src/modules/subscriptions/application/results/subscription-price-mutation-public-dto-schemas";
 import { TRIBE_SUBSCRIPTION_PRICE_STATUS } from "@/src/modules/subscriptions/constants/subscriptions";
 import {
   createRouteJsonResponse,
@@ -50,10 +51,10 @@ function createPostResultResponse(result: DeleteTribeSubscriptionPriceWithInvita
   switch (result.status) {
     case TRIBE_SUBSCRIPTION_PRICE_STATUS.deleted:
       return createRouteJsonResponse(
-        {
+        subscriptionPriceDeletionResponseSchema.parse({
           deletedPriceId: priceId,
           message: DELETE_WITH_ACTIONS_ROUTE_RESPONSE.deletedMessage,
-        },
+        }),
         HTTP_STATUS.ok
       );
     case TRIBE_SUBSCRIPTION_PRICE_STATUS.invalidInput:
