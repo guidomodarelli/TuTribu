@@ -1,5 +1,7 @@
 "use client";
 
+import { fileUploadReservationSchema } from "@/src/modules/shared/application/results/attachment-upload-reservation-schemas";
+import type { z } from "zod";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type Dispatch, type RefObject, type SetStateAction, type SubmitEvent } from "react";
 import { flushSync } from "react-dom";
 import { AnimatePresence } from "motion/react";
@@ -296,11 +298,7 @@ type LessonFileDraft = {
   wasAlreadyAttached: boolean;
 };
 
-type LessonFileUploadReservation = {
-  assetId: string;
-  uploadHeaders: Record<string, string>;
-  uploadUrl: string;
-};
+type LessonFileUploadReservation = z.infer<typeof fileUploadReservationSchema>;
 
 type LessonFormState = {
   description: string;
@@ -365,36 +363,6 @@ function isOptimisticId(id: string): boolean {
 function readModuleFromResponse(payload: unknown): CourseModuleResult | null {
   const parsed = savedCourseModuleResponseSchema.safeParse(payload);
   return parsed.success ? parsed.data.courseModule : null;
-}
-
-function readUploadReservationFromResponse(
-  payload: unknown
-): LessonFileUploadReservation | null {
-  if (!payload || typeof payload !== "object") {
-    return null;
-  }
-  const entry = payload as Record<string, unknown>;
-  if (
-    typeof entry.assetId !== "string" ||
-    typeof entry.uploadUrl !== "string"
-  ) {
-    return null;
-  }
-  const uploadHeaders: Record<string, string> = {};
-  if (entry.uploadHeaders && typeof entry.uploadHeaders === "object") {
-    for (const [headerName, headerValue] of Object.entries(
-      entry.uploadHeaders as Record<string, unknown>
-    )) {
-      if (typeof headerValue === "string") {
-        uploadHeaders[headerName] = headerValue;
-      }
-    }
-  }
-  return {
-    assetId: entry.assetId,
-    uploadHeaders,
-    uploadUrl: entry.uploadUrl,
-  };
 }
 
 function readLessonFromResponse(payload: unknown): LessonResult | null {
@@ -2042,13 +2010,14 @@ function useLessonFileUploader(
       }
 
       const payload: unknown = await reservationResponse.json().catch(() => null);
-      const reservation = readUploadReservationFromResponse(payload);
-      if (!reservation) {
+      const parsedReservation = fileUploadReservationSchema.safeParse(payload);
+      if (!parsedReservation.success) {
         if (!abandonIfDiscarded(localId)) {
           failUpload(localId, COURSES_MANAGEMENT_COPY.fileUploadErrorMessage);
         }
         return;
       }
+      const reservation = parsedReservation.data;
       reservedAssetId = reservation.assetId;
 
       if (abandonIfDiscarded(localId)) {

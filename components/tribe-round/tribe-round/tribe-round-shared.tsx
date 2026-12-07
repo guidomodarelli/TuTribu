@@ -565,26 +565,6 @@ export type ToggleLikeResponse = {
   message?: string;
 };
 
-export type TogglePinResponse = {
-  isPinned?: boolean;
-  message?: string;
-  pinnedAt?: string | null;
-};
-
-export type MessageImageUploadResponse = {
-  assetId?: string;
-  imageId?: string;
-  message?: string;
-  uploadUrl?: string;
-};
-
-export type MessageFileUploadResponse = {
-  assetId?: string;
-  message?: string;
-  uploadHeaders?: Record<string, string>;
-  uploadUrl?: string;
-};
-
 export const COMPOSER_IMAGE_UPLOAD_STATUS = {
   error: "error",
   uploaded: "uploaded",

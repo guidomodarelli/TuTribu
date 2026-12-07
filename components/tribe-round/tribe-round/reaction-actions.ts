@@ -2,7 +2,8 @@
  * @file Debounced like, pin, and poll vote handlers with optimistic updates and rollback.
  */
 import { toast } from "@golfo/ui";
-import { messagePollVoteResponseSchema } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
+import type { z } from "zod";
+import { messagePinResponseSchema, messagePollVoteResponseSchema } from "@/src/modules/messages/application/results/tribe-round-public-dto-schemas";
 import type { TribeRoundMessageResult } from "@/src/modules/messages/application/results/tribe-round-result";
 import {
   getOptimisticPinnedAt,
@@ -12,7 +13,6 @@ import {
   sortMessagesByPinnedState,
   submitJsonRequest,
   type ToggleLikeResponse,
-  type TogglePinResponse,
   togglePollOptionId,
   TRIBE_ROUND_COPY,
   TRIBE_ROUND_ENDPOINT,
@@ -268,13 +268,13 @@ const applyMessagePinState = (controller: TribeRoundController,
  * Decides whether the pending pin intent must be sent now: it waits while a
  * request is in flight and is dropped when it matches the saved state.
  *
- * @returns Whether a request must be sent; the intent is then marked in flight.
+ * @returns The requested pin state, or null when there is nothing to send.
  */
-const takePinIntentToSend = (controller: TribeRoundController, messageId: string): boolean => {
+const takePinIntentToSend = (controller: TribeRoundController, messageId: string): boolean | null => {
   const pendingPinIntent = controller.pendingPinIntentsRef.current[messageId];
 
   if (!pendingPinIntent) {
-    return false;
+    return null;
   }
 
   if (pendingPinIntent.isRequestInFlight) {
@@ -282,12 +282,12 @@ const takePinIntentToSend = (controller: TribeRoundController, messageId: string
       ...pendingPinIntent,
       shouldFlushAfterRequest: true,
     };
-    return false;
+    return null;
   }
 
   if (pendingPinIntent.intendedIsPinned === pendingPinIntent.baselineIsPinned) {
     delete controller.pendingPinIntentsRef.current[messageId];
-    return false;
+    return null;
   }
 
   controller.pendingPinIntentsRef.current[messageId] = {
@@ -296,7 +296,7 @@ const takePinIntentToSend = (controller: TribeRoundController, messageId: string
     shouldFlushAfterRequest: false,
   };
 
-  return true;
+  return pendingPinIntent.intendedIsPinned;
 };
 
 /**
@@ -304,9 +304,9 @@ const takePinIntentToSend = (controller: TribeRoundController, messageId: string
  */
 const settlePinResponse = (controller: TribeRoundController, 
   messageId: string,
-  response: TogglePinResponse & { isPinned: boolean }
+  response: z.infer<typeof messagePinResponseSchema>
 ) => {
-  const responsePinnedAt = response.pinnedAt ?? null;
+  const responsePinnedAt = response.pinnedAt;
   const latestPendingPinIntent = controller.pendingPinIntentsRef.current[messageId];
 
   if (!latestPendingPinIntent) {
@@ -373,26 +373,32 @@ const rollbackPinIntent = (controller: TribeRoundController, messageId: string, 
 const flushPendingPinIntent = async (controller: TribeRoundController, messageId: string) => {
   clearPinDebounceTimer(controller, messageId);
 
-  if (!takePinIntentToSend(controller, messageId)) {
+  const pinned = takePinIntentToSend(controller, messageId);
+  if (pinned === null) {
     return;
   }
 
   const actionTribeSlug = controller.tribeSlug;
+  const endpoint = TRIBE_ROUND_ENDPOINT.pin(actionTribeSlug, messageId);
 
   try {
-    const response = await submitJsonRequest<TogglePinResponse>(
-      TRIBE_ROUND_ENDPOINT.pin(actionTribeSlug, messageId)
-    );
+    const payload = await submitJsonRequest<unknown>(endpoint, { pinned }).catch((error: unknown) => {
+      if (error instanceof TypeError && controller.currentTribeSlugRef.current === actionTribeSlug) {
+        return submitJsonRequest<unknown>(endpoint, { pinned });
+      }
+      throw error;
+    });
 
     if (controller.currentTribeSlugRef.current !== actionTribeSlug) {
       return;
     }
 
-    if (typeof response.isPinned !== "boolean") {
-      throw new TypeError(TRIBE_ROUND_COPY.togglePinError);
+    const response = messagePinResponseSchema.safeParse(payload);
+    if (!response.success || response.data.isPinned !== pinned) {
+      throw new Error(TRIBE_ROUND_COPY.togglePinError);
     }
 
-    settlePinResponse(controller, messageId, { ...response, isPinned: response.isPinned });
+    settlePinResponse(controller, messageId, response.data);
   } catch (error) {
     if (controller.currentTribeSlugRef.current !== actionTribeSlug) {
       return;

@@ -81,6 +81,7 @@ function buildJsonRequest(body: Record<string, unknown> = {}): Request {
       "Content-Type": "application/json",
     }),
     json: async () => body,
+    text: async () => JSON.stringify(body),
     method: "POST",
     url: "https://tutribu.example.com/api/tribes/matematica-pro",
   } as unknown as Request;
@@ -940,6 +941,46 @@ describe("Tribe message routes", () => {
       { expire: 0 }
     );
   });
+
+  it("sends the desired pin state to the use case, including false", async () => {
+    toggleMessagePin.mockResolvedValue({ isPinned: false, pinnedAt: null, status: "unpinned" });
+
+    const response = await POST_PIN(
+      buildJsonRequest({ pinned: false }),
+      buildRouteContext("7a7850d3-8d4a-4ae9-ac94-6589c6a4d1e2")
+    );
+
+    expect(response.status).toBe(200);
+    expect(toggleMessagePin).toHaveBeenCalledWith(expect.objectContaining({ pinned: false }));
+  });
+
+  it("keeps the legacy pin toggle when the POST contains an empty body stream", async () => {
+    toggleMessagePin.mockResolvedValue({ isPinned: false, pinnedAt: null, status: "unpinned" });
+    const response = await POST_PIN(
+      new Request("https://tutribu.example.com/api/tribes/matematica-pro", { body: "", method: "POST" }),
+      buildRouteContext("7a7850d3-8d4a-4ae9-ac94-6589c6a4d1e2")
+    );
+
+    expect(response.status).toBe(200);
+    expect(toggleMessagePin).toHaveBeenCalledWith({
+      messageId: "7a7850d3-8d4a-4ae9-ac94-6589c6a4d1e2",
+      tribeSlug: "matematica-pro",
+      userId: "member-1",
+    });
+  });
+
+  it.each([JSON.stringify({ pinned: "true" }), "not JSON"])(
+    "rejects an invalid desired pin body before any toggle",
+    async (body) => {
+      const response = await POST_PIN(
+        new Request("https://tutribu.example.com/api/tribes/matematica-pro", { body, method: "POST" }),
+        buildRouteContext("7a7850d3-8d4a-4ae9-ac94-6589c6a4d1e2")
+      );
+
+      expect(response.status).toBe(400);
+      expect(toggleMessagePin).not.toHaveBeenCalled();
+    }
+  );
 
   it("returns a safe warning when the pin limit is reached", async () => {
     toggleMessagePin.mockResolvedValue({

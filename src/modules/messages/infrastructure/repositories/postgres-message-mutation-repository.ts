@@ -856,7 +856,10 @@ export class PostgresMessageMutationRepository
         };
       }
 
-      if (targetMessage.is_pinned) {
+      const shouldPin = command.pinned ?? !targetMessage.is_pinned;
+
+      if (!shouldPin) {
+        await this.lockTribeMessagePins(database, targetMessage.tribe_id);
         await database.execute(sql`
           delete from public.message_pins
           where message_pins.message_id = ${targetMessage.message_id}
@@ -873,14 +876,19 @@ export class PostgresMessageMutationRepository
     });
   }
 
+  /** Serializes pin additions and removals in the transaction that enforces the tribe limit. */
+  private async lockTribeMessagePins(database: RequestDatabase, tribeId: string): Promise<void> {
+    await database.execute(sql`
+      select pg_advisory_xact_lock(hashtext(${tribeId}))
+    `);
+  }
+
   private async pinMessage(
     database: RequestDatabase,
     targetMessage: PinTargetMessageRow,
     userId: string
   ): Promise<MessagePinToggleResult> {
-    await database.execute(sql`
-      select pg_advisory_xact_lock(hashtext(${targetMessage.tribe_id}))
-    `);
+    await this.lockTribeMessagePins(database, targetMessage.tribe_id);
 
     const existingPinResult = await database.execute(sql`
       select message_pins.pinned_at
