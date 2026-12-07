@@ -1,6 +1,8 @@
 /** Observes actual Node cipher work without replacing any platform or application method. */
 import { AsyncLocalStorage, createHook } from "node:async_hooks";
-import { MESSAGING_NATIVE_CIPHER_PROVIDER } from "./constants/messaging-native-cipher-observation";
+
+/** Node 24 async provider for native Web Crypto encrypt/decrypt jobs. */
+const MESSAGING_NATIVE_CIPHER_PROVIDER = "CIPHERREQUEST";
 
 /**
  * @param operation - Awaited native work, including its retained deferred effects.

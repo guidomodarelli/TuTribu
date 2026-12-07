@@ -64,12 +64,12 @@ TuTribu is a Next.js App Router application built around hexagonal architecture 
 | `pnpm run upload:cloudflare` | Build and upload a new Cloudflare Workers version without deploying it. |
 | `pnpm run cf-typegen` | Generate Cloudflare binding types from `wrangler.jsonc`. |
 | `pnpm start` | Run the production build locally. |
-| `pnpm run ci` | Run the full quality gate (also run by GitHub Actions on pushes to `main` and on pull requests): lint, application/test type checks, Vitest, and Next.js build. |
+| `pnpm run ci` | Run the full quality gate (also run by GitHub Actions on pushes to `main` and on pull requests): lint, application/test type checks, Bun tests, and Next.js build. |
 | `pnpm run lint` | Run `golfo-lint lint`: `bun lint` with the `@golfo/lint/eslint` preset (configured in `eslint.config.mjs`; needs Bun canary until 1.4.5). |
 | `pnpm run typecheck` | Type-check production code with `bun check` (Bun's type checker, same errors as `tsc` from TypeScript 7). |
 | `pnpm run typecheck:tests` | Type-check the tests with `bun check` against `tsconfig.test.json`. |
-| `pnpm test` | Run Vitest unit and integration tests. |
-| `pnpm run test:watch` | Run Vitest in watch mode. |
+| `pnpm test` | Run unit and integration tests with Bun. |
+| `pnpm run test:watch` | Run Bun tests in watch mode. |
 | `pnpm run test:e2e` | Run Playwright E2E tests. |
 | `pnpm run test:e2e:ui` | Run Playwright with the interactive UI runner. |
 | `pnpm run test:e2e:beezping` | Run the Beezping widget E2E spec (Chromium and WebKit, desktop and mobile) against `https://dev.tutribu.app`. Requires `pnpm run dev` with `SITEPING_ENABLED` on; excluded from `test:e2e`. |
@@ -162,8 +162,8 @@ TDD is mandatory for every feature, bug fix, and architectural change. The seque
 Day-to-day commands:
 
 ```bash
-pnpm test              # Unit + integration (Vitest)
-pnpm run test:watch    # Vitest in watch mode
+pnpm test              # Unit + integration (Bun)
+pnpm run test:watch    # Bun tests in watch mode
 pnpm run test:e2e      # Playwright E2E
 ```
 

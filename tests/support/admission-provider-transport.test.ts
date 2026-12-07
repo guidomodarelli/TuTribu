@@ -111,14 +111,15 @@ describe("admission provider transport", () => {
     });
 
     // Act and assert: the real SDK reports the uncertainty without another POST.
-    await expect(client.messages.send({
+    const attemptedDelivery = async () => client.messages.send({
       to: "applicant@example.invalid",
       channel: "email",
       subject: "Prueba",
       text: randomUUID(),
       fallbackEnabled: false,
       idempotencyKey: randomUUID(),
-    })).rejects.toBeInstanceOf(Zavu.APIConnectionError);
+    });
+    await expect(attemptedDelivery()).rejects.toBeInstanceOf(Zavu.APIConnectionError);
     expect(acceptedMessages).toBe(1);
     expect(transport.receipts).toHaveLength(1);
     expect(transport.receipts[0]).toMatchObject({ outcome: "response_lost", status: null });

@@ -1,5 +1,5 @@
 /** Exercises the presentational bell and panel through their public props and the real Motion runtime. */
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps, ReactNode } from "react";
 import {
@@ -164,11 +164,13 @@ describe("NotificationBell", () => {
 
     expect(within(panel).getByRole("status")).toHaveTextContent("Cargando notificaciones…");
 
-    rerenderBell({
-      isOpen: true,
-      listStatus: NOTIFICATION_PANEL_STATUS.loaded,
-      notifications: [buildPromotion("first", "Taller de álgebra")],
-      unreadCount: 1,
+    await act(async () => {
+      rerenderBell({
+        isOpen: true,
+        listStatus: NOTIFICATION_PANEL_STATUS.loaded,
+        notifications: [buildPromotion("first", "Taller de álgebra")],
+        unreadCount: 1,
+      });
     });
 
     expect(within(panel).getByRole("link", { name: /Taller de álgebra/ })).toBeInTheDocument();

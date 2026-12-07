@@ -1,0 +1,7 @@
+[test]
+root = "tests"
+pathIgnorePatterns = ["tests/e2e/**"]
+environment = "jsdom"
+globals = "vitest"
+reactCompiler = true
+preload = ["./tests/support/bun-test-compatibility.mjs", "./vitest.setup.ts"]
