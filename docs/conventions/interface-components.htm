@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Componentes, altas en línea y jerarquía de interfaz</title>
+<title>Componentes, altas en línea, jerarquía y foco de interfaz</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap');
 * { box-sizing: border-box; }
@@ -22,7 +22,7 @@ code, kbd { padding: 1px 5px; border-radius: 3px; background: #f0ede6; font: 12p
 <body>
 <main>
   <header class="doc-header">
-    <h1>Componentes, altas en línea y jerarquía de interfaz</h1>
+    <h1>Componentes, altas en línea, jerarquía y foco de interfaz</h1>
     <p class="doc-sub">Convenciones para mantener interacciones y estilos coherentes entre pantallas de TuTribu.</p>
   </header>
 
@@ -42,6 +42,23 @@ code, kbd { padding: 1px 5px; border-radius: 3px; background: #f0ede6; font: 12p
     <h2 id="hierarchy">Jerarquía visual y tipográfica</h2>
     <p>Distinguí el título de pantalla, los encabezados de sección, las etiquetas de campo y el texto auxiliar mediante la escala tipográfica, el peso, el color y el espaciado del producto. Verificá que los cuatro niveles se reconozcan de un vistazo y que el texto secundario siga siendo legible.</p>
     <p>Comprobá la jerarquía en los anchos admitidos, incluido el más angosto. Para los criterios de composición, consultá la <a href="mobile-layout.htm">convención de layout móvil</a>.</p>
+  </section>
+
+  <section aria-labelledby="main-first">
+    <h2 id="main-first">Lo principal primero</h2>
+    <p>Cada pantalla existe para una tarea: diseñala para que esa tarea salga rápido, con pocos clics y sin buscar.</p>
+    <ul>
+      <li><strong>Un protagonista por pantalla.</strong> Identificá qué viene a ver o a hacer la persona en esa sección y mostralo apenas entra, sin pasos intermedios. Si hay varios, abrí el último que usó o el siguiente pendiente. El listado y la creación quedan a un clic (migas de pan, botón «Nuevo»), no delante.</li>
+      <li><strong>Jerarquía por frecuencia de uso.</strong> Lo que se usa en cada visita va visible y a un clic, con ícono y texto. Lo ocasional va en un menú «⋯». Lo complementario (contexto, configuración, extras) se abre a pedido en un panel lateral, una hoja, pestañas o un plegable, y nunca empuja hacia abajo lo principal. Si el estado convierte una acción ocasional en el próximo paso, sube a botón.</li>
+      <li><strong>Detalle a pedido.</strong> En una lista o un texto, junto a cada ítem va solo un indicador (un ícono, una marca), y el detalle se abre al tocarlo. Lo que es una sugerencia se muestra como opcional.</li>
+      <li><strong>Solo llama la atención lo que pide acción.</strong> Un faltante o un error se destaca; los contadores, estados y metadatos van en tono neutro.</li>
+      <li><strong>Íconos y tooltips.</strong> Los botones llevan ícono. Si es solo ícono, lleva tooltip y nombre accesible. El tooltip dice qué hace o qué hay adentro.</li>
+      <li><strong>Componentes con motivo.</strong> El panel, las pestañas, el plegable, el menú o las migas de pan de la librería se usan cuando resuelven un punto de esta lista, no por tenerlos.</li>
+      <li><strong>Esconder no es perder.</strong> Lo plegado o abierto en un panel conserva lo que la persona escribió: se guarda al cerrar, sigue montado si la página lo lee del DOM, y lo que está abierto sobrevive a un refresco de datos.</li>
+      <li><strong>En el celular, lo mismo.</strong> Lo principal va primero y lo demás se abre en hojas desde abajo.</li>
+      <li><strong>Pedile poco a la persona.</strong> Lo que la app sugiere hacer fuera de la pantalla (preparar algo, completar datos) es lo mínimo, con lo que ya tiene a mano.</li>
+      <li><strong>Medilo.</strong> Antes y después de cambiar un flujo, contá los clics y el scroll de la tarea más frecuente, en escritorio y en celular: tienen que bajar, o al menos no subir.</li>
+    </ul>
   </section>
 
   <section aria-labelledby="verification">
