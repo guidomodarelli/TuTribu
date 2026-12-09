@@ -10,8 +10,9 @@ import { type EmojiClickData, type PickerProps,
   Theme } from "emoji-picker-react";
 import { SmilePlusIcon } from "lucide-react";
 
-import { Button, Popover, PopoverContent, PopoverTrigger, useTheme, PresenceSwap } from "@golfo/ui";
+import { Popover, PopoverContent, PopoverTrigger, useTheme, PresenceSwap } from "@golfo/ui";
 
+import { IconButton } from "@/components/navigation/icon-button";
 import { DARK_THEME_MODE } from "@/src/constants/theme-mode";
 import styles from "./styles.module.scss";
 
@@ -86,8 +87,8 @@ export function ChannelEmojiPicker({
       </span>
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger asChild>
-          <Button
-            aria-label={CHANNEL_EMOJI_PICKER_COPY.chooseEmoji}
+          <IconButton
+            label={CHANNEL_EMOJI_PICKER_COPY.chooseEmoji}
             className={styles.ChannelEmojiPicker__trigger}
             disabled={disabled}
             type={CHANNEL_EMOJI_PICKER_CONFIG.buttonType}
@@ -101,7 +102,7 @@ export function ChannelEmojiPicker({
             >
               <span aria-hidden>{selectedEmoji || <SmilePlusIcon />}</span>
             </PresenceSwap>
-          </Button>
+          </IconButton>
         </PopoverTrigger>
         <PopoverContent
           align={CHANNEL_EMOJI_PICKER_CONFIG.align}

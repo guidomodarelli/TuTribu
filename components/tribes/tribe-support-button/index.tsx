@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { Button, DropdownMenu, WhatsappIcon, buttonClassName, cn } from "@golfo/ui";
 
+import { IconButton } from "@/components/navigation/icon-button";
 import { ROUTES } from "@/src/constants/routes";
 import type { MemberTribeListItemResult } from "@/src/modules/tribes/application/results/member-tribe-list-item-result";
 import { tribeSupportReadSchema } from "@/src/modules/tribes/application/results/tribe-support-public-dto-schemas";
@@ -354,8 +355,8 @@ export function TribeSupportButton({ memberTribes }: TribeSupportButtonProps) {
   if (!settings) {
     return (
       <>
-        <Button
-          aria-label={SUPPORT_BUTTON_COPY.triggerLabelLeader}
+        <IconButton
+          label={SUPPORT_BUTTON_COPY.triggerLabelLeader}
           className={styles.TribeSupportButton}
           onClick={() => setIsDialogOpen(true)}
           size={SUPPORT_BUTTON_UI.buttonSize}
@@ -363,7 +364,7 @@ export function TribeSupportButton({ memberTribes }: TribeSupportButtonProps) {
           variant={SUPPORT_BUTTON_UI.buttonVariant}
         >
           <WhatsappIcon aria-hidden className={RESOLVED_ICON_CLASS_NAME} />
-        </Button>
+        </IconButton>
         <TribeSupportConfigDialog
           initialSettings={null}
           onOpenChange={setIsDialogOpen}
@@ -386,15 +387,15 @@ export function TribeSupportButton({ memberTribes }: TribeSupportButtonProps) {
         )}
         label={SUPPORT_BUTTON_COPY.menuLabel}
         trigger={
-          <Button
-            aria-label={SUPPORT_BUTTON_COPY.triggerLabelLeader}
+          <IconButton
+            label={SUPPORT_BUTTON_COPY.triggerLabelLeader}
             className={styles.TribeSupportButton}
             size={SUPPORT_BUTTON_UI.buttonSize}
             type={SUPPORT_BUTTON_UI.buttonType}
             variant={SUPPORT_BUTTON_UI.buttonVariant}
           >
             <WhatsappIcon aria-hidden className={RESOLVED_ICON_CLASS_NAME} />
-          </Button>
+          </IconButton>
         }
       />
       <TribeSupportConfigDialog

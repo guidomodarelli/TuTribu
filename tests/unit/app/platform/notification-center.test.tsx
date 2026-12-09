@@ -502,11 +502,13 @@ describe("NotificationCenter", () => {
     });
     renderCenter();
     await user.click(screen.getByRole("button", { name: "Notificaciones, 2 sin leer" }));
-    await user.click(
-      within(await screen.findByRole("dialog", { name: "Notificaciones" })).getByRole("link", {
-        name: /Taller de álgebra/,
-      })
-    );
+    const taskLink = within(await screen.findByRole("dialog", { name: "Notificaciones" })).getByRole("link", {
+      name: /Taller de álgebra/,
+    });
+    // The bell's tooltip opens and closes on the pointer moves of this click; settle those updates inside act.
+    await act(async () => {
+      await user.click(taskLink);
+    });
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(NOTIFICATION_UNREAD_POLL_INTERVAL_MS);

@@ -10,6 +10,7 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 ### Changed
 
+- Los botones que muestran solo un ícono (soporte, tema, notificaciones, acciones y pin de cada mensaje, calendario de eventos, canales y formato de la historia) ahora explican qué hacen en un tooltip al pasar el mouse o enfocarlos con el teclado.
 - Los botones, casillas y listas de la app vuelven a funcionar con el mismo motor que antes de la 1.10.0. Las páginas descargan un poco más de código (unos 31 KB), a cambio de que los controles respondan de forma confiable.
 
 ### Fixed
