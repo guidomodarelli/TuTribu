@@ -136,9 +136,11 @@ for (const { entry, route } of checkedScreens) {
       );
     }, CLICK_BINDING_NAME);
     await openScreen(page, route);
+    await entry.task.prepare?.(page);
+    clicks = 0;
     await entry.task
       .perform(page)
-      .then(() => entry.task.expectCompleted(page))
+      .then((performed) => entry.task.expectCompleted(page, performed))
       .catch((error: unknown) => {
         throw new Error(
           formatMainFirstFailure({

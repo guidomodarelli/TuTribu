@@ -34,11 +34,32 @@ export type MainScreenTask = {
   description: string;
   /** Clicks the task costs today; raising it means the task got harder. */
   maxClicks: number;
+  /**
+   * Puts the shared seed in the state the task starts from, so a second run
+   * (another browser project, a repeat) finds what the first one found. Its
+   * clicks are not counted.
+   */
+  prepare?: (page: Page) => Promise<void>;
   /** Does the task with the page as a person would, without counting clicks itself. */
-  perform: (page: Page) => Promise<void>;
-  /** Proves the task finished, so a missing control cannot pass with zero clicks. */
-  expectCompleted: (page: Page) => Promise<void>;
+  perform: (page: Page) => Promise<unknown>;
+  /** Proves the task finished, so a missing control cannot pass with zero clicks. Receives what `perform` returned. */
+  expectCompleted: (page: Page, performed: unknown) => Promise<void>;
 };
+
+/**
+ * Builds a task whose completion depends on something `perform` generated
+ * (a unique name, for example), keeping both steps typed together.
+ *
+ * @param task - Task with a typed `perform` result.
+ */
+function defineTask<Performed>(
+  task: Omit<MainScreenTask, "perform" | "expectCompleted"> & {
+    perform: (page: Page) => Promise<Performed>;
+    expectCompleted: (page: Page, performed: Performed) => Promise<void>;
+  }
+): MainScreenTask {
+  return task as MainScreenTask;
+}
 
 /** Editable state a screen hides, and how to hide and show it again. */
 export type MainScreenHiddenState = {
@@ -182,6 +203,15 @@ export const MAIN_SCREENS: Record<string, MainScreenEntry> = {
     task: {
       description: "Confirmar asistencia al próximo evento",
       maxClicks: 1,
+      // «Voy» alterna: si otra corrida ya lo eligió, un segundo clic lo quitaría.
+      prepare: async (page) => {
+        const attending = page.getByRole("button", { name: "Voy", exact: true });
+        await attending.waitFor({ state: "visible" });
+        if ((await attending.getAttribute("aria-pressed")) === "true") {
+          await attending.click();
+          await expect(attending).toHaveAttribute("aria-pressed", "false");
+        }
+      },
       perform: (page) => page.getByRole("button", { name: "Voy", exact: true }).click(),
       expectCompleted: (page) =>
         expect(page.getByRole("button", { name: "Voy", exact: true })).toHaveAttribute("aria-pressed", "true"),
@@ -239,7 +269,7 @@ export const MAIN_SCREENS: Record<string, MainScreenEntry> = {
       ["Elegir ícono", "Eliminar"],
       "El selector de ícono y el botón de eliminar canal solo tienen aria-label; falta envolverlos en el Tooltip compartido."
     ),
-    task: {
+    task: defineTask({
       description: "Crear un canal con ícono y nombre",
       maxClicks: 3,
       perform: async (page) => {
@@ -248,9 +278,13 @@ export const MAIN_SCREENS: Record<string, MainScreenEntry> = {
         await page.getByRole("button", { name: "smirking face" }).click();
         await page.getByRole("textbox", { name: "Nombre" }).first().fill(channelName);
         await page.getByRole("button", { name: "Crear canal", exact: true }).click();
+        return channelName;
       },
-      expectCompleted: (page) => expect(page.getByRole("list", { name: "Canales configurados" }).getByRole("listitem")).not.toHaveCount(1),
-    },
+      expectCompleted: (page, channelName) =>
+        expect
+          .poll(() => page.getByRole("textbox", { name: "Nombre" }).evaluateAll((fields) => fields.map((field) => (field as HTMLInputElement).value)))
+          .toContain(channelName),
+    }),
   },
   "/[slug]/historia": {
     status: "screen",
@@ -260,7 +294,8 @@ export const MAIN_SCREENS: Record<string, MainScreenEntry> = {
       description: "Escribir y guardar la historia de la tribu",
       maxClicks: 1,
       perform: async (page) => {
-        await page.getByRole("textbox", { name: "Historia de la tribu" }).fill("Historia escrita por el chequeo de lo principal primero.");
+        // Texto distinto en cada corrida: con el mismo contenido ya guardado, «Guardar» queda deshabilitado.
+        await page.getByRole("textbox", { name: "Historia de la tribu" }).fill(`Historia escrita por el chequeo de lo principal primero ${Date.now()}.`);
         await page.getByRole("button", { name: "Guardar", exact: true }).click();
       },
       expectCompleted: (page) => expect(page.getByText("Historia actualizada.")).toBeVisible(),
