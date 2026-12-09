@@ -104,6 +104,8 @@ export type MainScreenEntry = CheckedMainScreen | PendingMainScreen;
 
 const GOOGLE_SIGN_IN_PATH = /\/auth\/signin/;
 const TRIBE_PATH_SEGMENT = "[slug]";
+/** Emoji the channel task picks ("smirking face") and expects to see on the trigger afterwards. */
+const CHOSEN_CHANNEL_EMOJI = "😏";
 
 /**
  * Icon-only controls of the app shell (header) that have an accessible name
@@ -250,20 +252,29 @@ export const MAIN_SCREENS: Record<string, MainScreenEntry> = {
         const channelName = `Canal ${Date.now()}`.slice(0, 30);
         await page.getByRole("button", { name: "Elegir ícono" }).first().click();
         await page.getByRole("button", { name: "smirking face" }).click();
+        // El clic abrió el selector y la elección quedó en el disparador del formulario.
+        await expect(page.getByRole("button", { name: "Elegir ícono" }).first()).toContainText(CHOSEN_CHANNEL_EMOJI);
         await page.getByRole("textbox", { name: "Nombre" }).first().fill(channelName);
         await page.getByRole("button", { name: "Crear canal", exact: true }).click();
         return channelName;
       },
       // Solo las filas de «Canales configurados»: el borrador del formulario de alta también guarda el nombre mientras el envío no termina.
-      expectCompleted: (page, channelName) =>
-        expect
+      expectCompleted: async (page, channelName) => {
+        await expect
           .poll(() =>
             page
               .getByRole("list", { name: "Canales configurados" })
               .getByRole("textbox", { name: "Nombre" })
               .evaluateAll((fields) => fields.map((field) => (field as HTMLInputElement).value))
           )
-          .toContain(channelName),
+          .toContain(channelName);
+        // El canal creado queda con el ícono elegido: su fila lo muestra en el disparador.
+        const channelRow = page
+          .getByRole("list", { name: "Canales configurados" })
+          .getByRole("listitem")
+          .filter({ has: page.locator(`input[value="${channelName}"]`) });
+        await expect(channelRow.getByRole("button", { name: "Elegir ícono" })).toContainText(CHOSEN_CHANNEL_EMOJI);
+      },
     }),
   },
   "/[slug]/historia": {
