@@ -27,6 +27,7 @@ import {
   ReactionButton,
   RichTextContent,
 } from "@golfo/ui";
+import { IconButton } from "@/components/navigation/icon-button";
 import { MessageLikesHoverCard } from "@/components/tribe-round/message-likes-hover-card";
 import { MESSAGE_MEDIA_KIND } from "@/src/modules/messages/constants/message-round";
 import type { TribeRoundMessageResult } from "@/src/modules/messages/application/results/tribe-round-result";
@@ -697,8 +698,8 @@ const renderMessagePinControl = (controller: TribeRoundController,
   }
 
   return (
-    <Button
-      aria-label={
+    <IconButton
+      label={
         isPinned
           ? TRIBE_ROUND_COPY.unpinButtonAriaLabel
           : TRIBE_ROUND_COPY.pinButtonAriaLabel
@@ -718,7 +719,7 @@ const renderMessagePinControl = (controller: TribeRoundController,
       variant={TRIBE_ROUND_FORM.secondaryVariant}
     >
       <PinIcon />
-    </Button>
+    </IconButton>
   );
 };
 
@@ -787,8 +788,8 @@ export const renderMessageActionsMenu = (controller: TribeRoundController,
       items={menuItems}
       label={TRIBE_ROUND_COPY.messageMoreActionsAriaLabel}
       trigger={
-        <Button
-          aria-label={TRIBE_ROUND_COPY.messageMoreActionsAriaLabel}
+        <IconButton
+          label={TRIBE_ROUND_COPY.messageMoreActionsAriaLabel}
           className={styles.TribeRound__messageMoreButton}
           onClick={
             shouldStopDetailsOpening ? stopMessageDetailsOpening : undefined
@@ -798,7 +799,7 @@ export const renderMessageActionsMenu = (controller: TribeRoundController,
           variant={TRIBE_ROUND_FORM.ghostVariant}
         >
           <MoreHorizontalIcon />
-        </Button>
+        </IconButton>
       }
     />
   );

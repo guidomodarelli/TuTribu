@@ -3,9 +3,10 @@
 import { type LucideIcon, MonitorIcon, MoonIcon, SunIcon, SunMoonIcon  } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 
-import { Button, DropdownMenu, type DropdownItem, useTheme, MOTION_TIMING, MOTION_EASE, SPRING_POP } from "@golfo/ui";
+import { DropdownMenu, type DropdownItem, useTheme, MOTION_TIMING, MOTION_EASE, SPRING_POP } from "@golfo/ui";
 import { useIsHydrated } from "@golfo/ui/hooks";
 
+import { IconButton } from "@/components/navigation/icon-button";
 import { isThemeMode } from "@/lib/theme-mode";
 import {
   DARK_THEME_MODE,
@@ -125,11 +126,11 @@ export function ThemeModeDropdown() {
       selection={{ onValueChange: handleThemeModeChange, value: theme }}
       side={THEME_MODE_DROPDOWN_UI.side}
       trigger={
-        <Button
+        <IconButton
           type={THEME_MODE_DROPDOWN_UI.buttonType}
           variant={THEME_MODE_DROPDOWN_UI.buttonVariant}
           size={THEME_MODE_DROPDOWN_UI.buttonSize}
-          aria-label={triggerLabel}
+          label={triggerLabel}
           className={styles.ThemeModeDropdown}
         >
           {/* Keyed by hydration so revealing the stored mode on load is not animated. */}
@@ -145,7 +146,7 @@ export function ThemeModeDropdown() {
               <TriggerIcon aria-hidden className={styles.ThemeModeDropdown__triggerIcon} />
             </m.span>
           </AnimatePresence>
-        </Button>
+        </IconButton>
       }
     />
   );

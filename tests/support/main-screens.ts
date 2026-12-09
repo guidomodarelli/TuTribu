@@ -111,11 +111,7 @@ const TRIBE_PATH_SEGMENT = "[slug]";
  * listed once here instead of on each entry. Remove an item when its control
  * gets a tooltip: the check fails if a listed control already has one.
  */
-export const SHELL_TOOLTIP_GAPS: TooltipGap[] = [
-  { name: "Botón de soporte", reason: "El botón del encabezado solo tiene aria-label; falta envolverlo en el Tooltip compartido." },
-  { name: /^Cambiar tema/, reason: "El disparador del menú de tema solo tiene aria-label; falta envolverlo en el Tooltip compartido." },
-  { name: "Notificaciones", reason: "El disparador de notificaciones solo tiene aria-label; falta envolverlo en el Tooltip compartido." },
-];
+export const SHELL_TOOLTIP_GAPS: TooltipGap[] = [];
 
 /** Reasons shared by several pending entries, worded once. */
 const PENDING_REASON = {
@@ -151,16 +147,6 @@ function saveFormTask(description: string, confirmation: string): MainScreenTask
   };
 }
 
-/** Builds known tooltip gaps for controls that share one reason. */
-function tooltipGaps(names: string[], reason: string): TooltipGap[] {
-  return names.map((name) => ({ name, reason }));
-}
-
-const HISTORY_TOOLBAR_TOOLTIP_GAPS = tooltipGaps(
-  ["Negrita", "Lista", "Link"],
-  "Los botones de formato del editor de historia solo tienen aria-label; falta envolverlos en el Tooltip compartido."
-);
-
 /** Entries keyed by the route derived from `app/**\/page.tsx` (route groups removed). */
 export const MAIN_SCREENS: Record<string, MainScreenEntry> = {
   "/": {
@@ -191,10 +177,6 @@ export const MAIN_SCREENS: Record<string, MainScreenEntry> = {
       perform: (page) => page.getByRole("button", { name: /^Abrir mensaje:/ }).first().click(),
       expectCompleted: (page) => expect(page.getByRole("dialog", { name: "Mensaje" })).toBeVisible(),
     },
-    knownTooltipGaps: tooltipGaps(
-      ["Pinear mensaje", "Acciones del mensaje"],
-      "Los botones de cada mensaje de la ronda solo tienen aria-label; falta envolverlos en el Tooltip compartido."
-    ),
   },
   "/[slug]/eventos": {
     status: "screen",
@@ -216,10 +198,6 @@ export const MAIN_SCREENS: Record<string, MainScreenEntry> = {
       expectCompleted: (page) =>
         expect(page.getByRole("button", { name: "Voy", exact: true })).toHaveAttribute("aria-pressed", "true"),
     },
-    knownTooltipGaps: tooltipGaps(
-      ["Mes anterior", "Mes siguiente", "Ver lista", "Ver calendario"],
-      "La navegación del calendario y el selector de vista solo tienen aria-label; falta envolverlos en el Tooltip compartido."
-    ),
   },
   "/[slug]/academia": {
     status: "screen",
@@ -265,10 +243,6 @@ export const MAIN_SCREENS: Record<string, MainScreenEntry> = {
     status: "screen",
     access: "leader",
     protagonist: { role: "heading", name: "Nuevo canal" },
-    knownTooltipGaps: tooltipGaps(
-      ["Elegir ícono", "Eliminar"],
-      "El selector de ícono y el botón de eliminar canal solo tienen aria-label; falta envolverlos en el Tooltip compartido."
-    ),
     task: defineTask({
       description: "Crear un canal con ícono y nombre",
       maxClicks: 3,
@@ -306,7 +280,6 @@ export const MAIN_SCREENS: Record<string, MainScreenEntry> = {
       },
       expectCompleted: (page) => expect(page.getByText("Historia actualizada.")).toBeVisible(),
     },
-    knownTooltipGaps: HISTORY_TOOLBAR_TOOLTIP_GAPS,
     hiddenState: {
       description: "el texto de la historia al pasar a «Vista previa»",
       field: (page) => page.getByRole("textbox", { name: "Historia de la tribu" }),

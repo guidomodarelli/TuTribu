@@ -11,6 +11,7 @@ import {
   deleteTribeChannelRequest,
   updateTribeChannelRequest,
 } from "@/lib/messages/tribe-channel-api-client";
+import { IconButton } from "@/components/navigation/icon-button";
 import { ChannelEmojiPicker } from "@/components/tribe-round/channel-emoji-picker";
 import type { TribeChannelResult } from "@/src/modules/messages/application/results/tribe-round-result";
 import { TRIBE_CHANNEL_NAME } from "@/src/modules/messages/constants/message-round";
@@ -623,20 +624,19 @@ function ChannelRow({ channel, channelList, onDeleteRequest }: ChannelRowProps) 
         >
           {CHANNEL_MANAGEMENT_COPY.saveButton}
         </Button>
-        <Button
-          aria-label={CHANNEL_MANAGEMENT_COPY.deleteButton}
+        <IconButton
+          label={CHANNEL_MANAGEMENT_COPY.deleteButton}
           className={styles.TribeChannelManagement__deleteButton}
           disabled={isPending}
           onClick={() => {
             onDeleteRequest(channel, savedChannel?.name ?? channel.name);
           }}
           size={CHANNEL_MANAGEMENT_FORM.iconSize}
-          title={CHANNEL_MANAGEMENT_COPY.deleteButton}
           type={CHANNEL_MANAGEMENT_FORM.buttonType}
           variant={CHANNEL_MANAGEMENT_FORM.ghostVariant}
         >
           <Trash2Icon />
-        </Button>
+        </IconButton>
       </div>
     </AnimatedListItem>
   );

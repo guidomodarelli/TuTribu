@@ -31,6 +31,7 @@ import { toast, Button, Input, Select, type SelectOption, Tabs, TabsContent, Tab
 
 
 
+import { IconButton } from "@/components/navigation/icon-button";
 import { TribeImageUploadButton } from "@/components/tribes/tribe-image-upload-button";
 import { TribeStoryAbout } from "@/components/tribes/tribe-story-about";
 import { useUploadingTargets } from "@/hooks/use-uploading-targets";
@@ -1033,16 +1034,15 @@ type StoryToolbarButtonProps = {
 /** One formatting button of the content toolbar. */
 function StoryToolbarButton({ icon, label, onClick }: StoryToolbarButtonProps) {
   return (
-    <Button
-      aria-label={label}
+    <IconButton
+      label={label}
       onClick={onClick}
       size={STORY_MANAGEMENT_REQUEST.iconButtonSize}
-      title={label}
       type={STORY_MANAGEMENT_REQUEST.buttonType}
       variant={STORY_MANAGEMENT_REQUEST.secondaryVariant}
     >
       {icon}
-    </Button>
+    </IconButton>
   );
 }
 

@@ -11,7 +11,7 @@ import {
   ListIcon,
   RssIcon,
 } from "lucide-react";
-import { Button, cn, AnimatedCount, SPRING_LAYOUT } from "@golfo/ui";
+import { Button, cn, AnimatedCount, SPRING_LAYOUT, Tooltip } from "@golfo/ui";
 
 import type { MonthTransitionDirection } from "@/components/events/tribe-events-calendar/use-month-transition-direction";
 import { Link } from "@/components/navigation/link";
@@ -126,17 +126,19 @@ function TribeEventsCalendarMonthNavigation({
 }: TribeEventsCalendarMonthNavigationProps) {
   return (
     <div className={styles.TribeEventsCalendarHeader__monthNavigation}>
-      <Link
-        aria-label={COPY.previousMonth}
-        className={cn(
-          styles.TribeEventsCalendarHeader__iconLink,
-          styles["TribeEventsCalendarHeader__iconLink--previous"]
-        )}
-        href={previousMonthHref}
-        onClick={onPreviousMonthClick}
-      >
-        <ChevronLeftIcon aria-hidden />
-      </Link>
+      <Tooltip content={COPY.previousMonth}>
+        <Link
+          aria-label={COPY.previousMonth}
+          className={cn(
+            styles.TribeEventsCalendarHeader__iconLink,
+            styles["TribeEventsCalendarHeader__iconLink--previous"]
+          )}
+          href={previousMonthHref}
+          onClick={onPreviousMonthClick}
+        >
+          <ChevronLeftIcon aria-hidden />
+        </Link>
+      </Tooltip>
       {/* Keyed by month so the title replays its entrance on every change. */}
       <h1
         className={styles.TribeEventsCalendarHeader__title}
@@ -145,17 +147,19 @@ function TribeEventsCalendarMonthNavigation({
       >
         {formatBuenosAiresMonthTitle(month)}
       </h1>
-      <Link
-        aria-label={COPY.nextMonth}
-        className={cn(
-          styles.TribeEventsCalendarHeader__iconLink,
-          styles["TribeEventsCalendarHeader__iconLink--next"]
-        )}
-        href={nextMonthHref}
-        onClick={onNextMonthClick}
-      >
-        <ChevronRightIcon aria-hidden />
-      </Link>
+      <Tooltip content={COPY.nextMonth}>
+        <Link
+          aria-label={COPY.nextMonth}
+          className={cn(
+            styles.TribeEventsCalendarHeader__iconLink,
+            styles["TribeEventsCalendarHeader__iconLink--next"]
+          )}
+          href={nextMonthHref}
+          onClick={onNextMonthClick}
+        >
+          <ChevronRightIcon aria-hidden />
+        </Link>
+      </Tooltip>
     </div>
   );
 }
@@ -192,20 +196,22 @@ function TribeEventsViewModeToggle({
                 transition={shouldAnimateViewMode ? SPRING_LAYOUT : INSTANT_TRANSITION}
               />
             ) : null}
-            <Button
-              aria-pressed={isActive}
-              className={cn(
-                styles.TribeEventsCalendarHeader__viewButton,
-                isActive && styles["TribeEventsCalendarHeader__viewButton--active"]
-              )}
-              size={BUTTON_ATTRIBUTE.sizeIcon}
-              type={BUTTON_ATTRIBUTE.typeButton}
-              variant={BUTTON_ATTRIBUTE.variantGhost}
-              onClick={() => onChooseViewMode(option.viewMode)}
-            >
-              <ViewModeIcon aria-hidden />
-              <span className={styles.TribeEventsCalendarHeader__srOnly}>{option.label}</span>
-            </Button>
+            <Tooltip content={option.label}>
+              <Button
+                aria-pressed={isActive}
+                className={cn(
+                  styles.TribeEventsCalendarHeader__viewButton,
+                  isActive && styles["TribeEventsCalendarHeader__viewButton--active"]
+                )}
+                size={BUTTON_ATTRIBUTE.sizeIcon}
+                type={BUTTON_ATTRIBUTE.typeButton}
+                variant={BUTTON_ATTRIBUTE.variantGhost}
+                onClick={() => onChooseViewMode(option.viewMode)}
+              >
+                <ViewModeIcon aria-hidden />
+                <span className={styles.TribeEventsCalendarHeader__srOnly}>{option.label}</span>
+              </Button>
+            </Tooltip>
           </span>
         );
       })}

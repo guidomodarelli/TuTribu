@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { BellIcon } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
-import { Button, cn, Popover, PopoverContent, PopoverTrigger, Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger, AnimatedCount, MOTION_TIMING, MOTION_EASE, SPRING_POP } from "@golfo/ui";
+import { cn, Popover, PopoverContent, PopoverTrigger, Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger, AnimatedCount, MOTION_TIMING, MOTION_EASE, SPRING_POP } from "@golfo/ui";
 
+import { IconButton } from "@/components/navigation/icon-button";
 import { NotificationPanel } from "@/components/notifications/notification-panel";
 import {
   describeUnreadNotifications,
@@ -247,15 +248,15 @@ export function NotificationBell({
   const accessibleLabel = describeUnreadNotifications(unreadCount);
   const unreadIncreaseCount = useUnreadIncreaseCount(unreadCount);
   const trigger = (
-    <Button
-      aria-label={accessibleLabel}
+    <IconButton
+      label={accessibleLabel}
       className={styles.NotificationBell__trigger}
       size="sm"
       type="button"
       variant="ghost"
     >
       <BellTriggerContent unreadCount={unreadCount} unreadIncreaseCount={unreadIncreaseCount} />
-    </Button>
+    </IconButton>
   );
   const liveRegion = (
     <span aria-live="polite" className={styles.NotificationBell__srOnly} role="status">

@@ -197,7 +197,7 @@ for (const { entry, route } of checkedScreens) {
         formatMainFirstFailure({
           what: `En ${route} hay controles de solo ícono sin nombre o sin tooltip: ${failures.join("; ")}.`,
           why: "Un botón con solo un ícono no dice qué hace a quien no lo reconoce ni a un lector de pantalla.",
-          how: "Envolvé el control en el Tooltip compartido de @golfo/ui con un texto que diga qué hace, y dale aria-label; si es una deuda ya conocida, listala con su motivo en SHELL_TOOLTIP_GAPS o en knownTooltipGaps de tests/support/main-screens.ts.",
+          how: "Usá el IconButton compartido (components/navigation/icon-button) para un botón, o envolvé el link en el Tooltip de @golfo/ui, con un texto que diga qué hace; si es una deuda ya conocida, listala con su motivo en SHELL_TOOLTIP_GAPS o en knownTooltipGaps de tests/support/main-screens.ts.",
         })
       );
     }
