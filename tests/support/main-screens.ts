@@ -280,9 +280,15 @@ export const MAIN_SCREENS: Record<string, MainScreenEntry> = {
         await page.getByRole("button", { name: "Crear canal", exact: true }).click();
         return channelName;
       },
+      // Solo las filas de «Canales configurados»: el borrador del formulario de alta también guarda el nombre mientras el envío no termina.
       expectCompleted: (page, channelName) =>
         expect
-          .poll(() => page.getByRole("textbox", { name: "Nombre" }).evaluateAll((fields) => fields.map((field) => (field as HTMLInputElement).value)))
+          .poll(() =>
+            page
+              .getByRole("list", { name: "Canales configurados" })
+              .getByRole("textbox", { name: "Nombre" })
+              .evaluateAll((fields) => fields.map((field) => (field as HTMLInputElement).value))
+          )
           .toContain(channelName),
     }),
   },
