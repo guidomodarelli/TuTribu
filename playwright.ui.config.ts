@@ -20,6 +20,7 @@ export default defineConfig({
     "mobile-sheet-menus.spec.ts",
     "toast-over-dialog.spec.ts",
     "round-message-details.spec.ts",
+    "main-first.spec.ts",
   ],
   use: { baseURL: UI_TEST_ORIGIN, trace: "retain-on-failure" },
   webServer: {
