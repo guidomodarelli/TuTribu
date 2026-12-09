@@ -67,6 +67,15 @@ code, kbd { padding: 1px 5px; border-radius: 3px; background: #f0ede6; font: 12p
       <li>El lint bloquea imports directos de primitivas de interfaz en código de producto. El <code>Sidebar rail</code> conserva su excepción para <code>radix-ui</code>.</li>
       <li>La suite de CI compara en Chromium los estilos calculados de los componentes compartidos, incluidos los niveles del texto y la altura, el radio y el padding de los controles. Usa las hojas publicadas de <code>@golfo/ui</code> en un ancho móvil y otro de escritorio.</li>
       <li>En un editor en línea real, la suite comprueba que cancelar conserva el valor guardado y no envía una escritura. Cuando un flujo incorpore un alta cancelable, verificá también que descartar su borrador no cree el elemento.</li>
+      <li id="main-first-checks"><strong>Lo principal primero.</strong> El registro <code>tests/support/main-screens.ts</code> tiene una entrada por cada <code>page.tsx</code> de <code>app/</code>: el protagonista de la pantalla (rol y nombre accesible), su tarea más frecuente con el máximo de clics que cuesta hoy y, donde lo hay, el estado editable que esconde. <code>tests/unit/components/main-screens-registry.test.ts</code> falla si una pantalla nueva no tiene entrada, si una entrada quedó sin pantalla o si un motivo está vacío. <code>tests/e2e/main-first.spec.ts</code> corre en la suite de <code>pnpm test:ui</code> (Chromium y WebKit, con el líder sembrado por <code>scripts/e2e/dialog-fixtures.mjs</code>) y comprueba por cada pantalla registrada:
+        <ul>
+          <li><strong>Protagonista a la vista:</strong> se ve sin scroll a 1440x900 y a 390x844.</li>
+          <li><strong>Clics de la tarea frecuente:</strong> la tarea se hace contando los clics reales y falla si supera el máximo.</li>
+          <li><strong>Íconos y tooltips:</strong> todo botón o link sin texto visible tiene nombre accesible y abre un tooltip al pasar el mouse.</li>
+          <li><strong>Esconder no es perder:</strong> lo escrito en un campo sigue ahí después de esconderlo (hoy, las pestañas de la historia) y volver a mostrarlo.</li>
+        </ul>
+      </li>
+      <li><strong>Sumar una pantalla al registro.</strong> Agregá su ruta (la de <code>app/</code> sin grupos de rutas, por ejemplo <code>/[slug]/eventos</code>) como <code>screen</code> con su protagonista, su tarea frecuente y su máximo de clics, y verificá que el seed tenga los datos que necesita. Si todavía no se puede comprobar, registrala como <code>pending</code> con el motivo. Un control de solo ícono que todavía no tiene tooltip se anota con su motivo en <code>knownTooltipGaps</code> (o en <code>SHELL_TOOLTIP_GAPS</code> si es del encabezado, común a todas las pantallas): se tolera hasta darle el tooltip y el chequeo falla cuando la excepción ya no hace falta.</li>
     </ul>
   </section>
 </main>
