@@ -14,11 +14,12 @@ export const PRODUCT_KEY = {
 } as const satisfies Record<string, ProductKey>;
 
 /** Business origin of an access grant. */
-export type AccessGrantSourceType = "legacy" | "manual_bonus" | "subscription_payment";
+export type AccessGrantSourceType = "legacy" | "manual_bonus" | "partner_subscription" | "subscription_payment";
 
 export const ACCESS_GRANT_SOURCE_TYPE = {
   legacy: "legacy",
   manualBonus: "manual_bonus",
+  partnerSubscription: "partner_subscription",
   subscriptionPayment: "subscription_payment",
 } as const satisfies Record<string, AccessGrantSourceType>;
 

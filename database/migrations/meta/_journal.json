@@ -1471,6 +1471,13 @@
       "when": 1796583600000,
       "tag": "20261206190000_allow_direct_mp4_video",
       "breakpoints": true
+    },
+    {
+      "idx": 210,
+      "version": "7",
+      "when": 1796943600000,
+      "tag": "20261210200000_create_partner_memberships",
+      "breakpoints": true
     }
   ]
 }

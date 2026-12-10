@@ -89,6 +89,7 @@ const MANAGEMENT_COPY = {
   grantBonus: "Bono",
   grantLegacy: "Legado",
   grantPaid: "Pago",
+  grantPartner: "Partner",
   grantRevoked: "revocado",
   grantUntil: "hasta el",
   grantUnbounded: "sin vencimiento",
@@ -1398,6 +1399,7 @@ type AcademyGrantDto = AcademyMemberRowDto["grants"][number];
 
 const GRANT_SOURCE_LABEL: Partial<Record<AcademyGrantDto["sourceType"], string>> = {
   manual_bonus: MANAGEMENT_COPY.grantBonus,
+  partner_subscription: MANAGEMENT_COPY.grantPartner,
   subscription_payment: MANAGEMENT_COPY.grantPaid,
 };
 

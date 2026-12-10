@@ -5,6 +5,7 @@ import { createMessagingSchema } from "@/src/modules/messaging/infrastructure/da
 import { createMessagingDispatchObservationSchema } from "@/src/modules/messaging/infrastructure/database/messaging-dispatch-observation-schema";
 import { createAdmissionMessagingMaintenanceProgressSchema } from "@/src/modules/messaging/infrastructure/database/admission-messaging-maintenance-schema";
 import { createAdmissionMembershipEffectsSchema } from "@/src/modules/tribes/infrastructure/database/admission-membership-schema";
+import { createPartnerMembershipSchema } from "@/src/modules/partner-memberships/infrastructure/database/partner-membership-schema";
 import { createSubscriptionMembershipEffectsSchema } from "@/src/modules/subscriptions/infrastructure/database/subscription-membership-schema";
 import { ADMISSION_NOTIFICATION_AUDIENCE, ADMISSION_NOTIFICATION_TYPES } from "@/src/modules/notifications/constants/admission-notifications";
 import { ADMISSION_NOTIFICATION_PREFERENCE_MODE } from "@/src/modules/notifications/constants/admission-notification-preference";
@@ -223,6 +224,7 @@ export const tribeMembers = pgTable("tribe_members", {
   commercialRecoveryStatus: text("commercial_recovery_status"),
   admissionMembershipEffectId: uuid("admission_membership_effect_id"),
   subscriptionMembershipEffectId: uuid("subscription_membership_effect_id"),
+  partnerMembershipEffectId: uuid("partner_membership_effect_id"),
   joinedVia: text("joined_via").notNull().default("unknown"),
   joinedViaInvitationId: uuid("joined_via_invitation_id").references(
     () => tribeInvitations.id,
@@ -1627,3 +1629,5 @@ export const admissionMessagingMaintenanceProgress = createAdmissionMessagingMai
 /** Composes the private membership source after both owners' tables exist. */
 export const academyAdmissionMembershipEffects=createAdmissionMembershipEffectsSchema({tribes,users,members:tribeMembers,decisions:academyAdmissionDecisions});
 export const subscriptionMembershipEffects=createSubscriptionMembershipEffectsSchema({tribes,users,members:tribeMembers,subscriptions:tribeMemberSubscriptions});
+/** Composes the partner membership tables after tribes, accounts and memberships exist. */
+export const { membershipPartners, partnerMemberships, partnerMembershipEvents, partnerMembershipEffects } = createPartnerMembershipSchema({ tribes, users, members: tribeMembers });

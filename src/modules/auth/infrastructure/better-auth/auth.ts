@@ -15,6 +15,7 @@ import { createPrivateAuthDatabaseAdapter } from "./private-auth-database-adapte
 import { BETTER_AUTH_ENV, BETTER_AUTH_ERROR_MESSAGE, BETTER_AUTH_PROVIDER, GOOGLE_OFFLINE_ACCESS, BETTER_AUTH_DATABASE_POOL_OPERATION, BETTER_AUTH_SERVER_ONLY_HTTP_PATHS } from "../../constants/better-auth-config";
 import { scheduleMemberProfileImageRefresh } from "@/src/modules/auth/infrastructure/composition/member-profile-image-refresh";
 import { withDevSignIn } from "@/src/modules/auth/infrastructure/dev-sign-in/dev-sign-in-auth-options";
+import { claimPartnerMembershipsOnSignIn } from "@/src/modules/partner-memberships/infrastructure/auth/claim-partner-memberships-on-sign-in";
 import { createPostgresPool } from "@/src/modules/shared/infrastructure/database/postgres-pool";
 import { getServerDatabaseEnvironment } from "@/src/modules/shared/infrastructure/database/server-environment";
 import {
@@ -91,6 +92,12 @@ export const auth = betterAuth(withDevSignIn({
   })),
   databaseHooks: {
     session: {
+      create: {
+        // A partner notice may have arrived before this account existed; claim it now.
+        after: async (session) => {
+          await claimPartnerMembershipsOnSignIn(session.userId);
+        },
+      },
       update: {
         after: async (session) => {
           scheduleMemberProfileImageRefresh(

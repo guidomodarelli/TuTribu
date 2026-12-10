@@ -96,7 +96,7 @@ const academyGrantDtoSchema = z.strictObject({
   id: z.uuid(),
   note: z.string().nullable(),
   revokedAt: isoDateTime.nullable(),
-  sourceType: z.enum(["legacy", "manual_bonus", "subscription_payment"]),
+  sourceType: z.enum(["legacy", "manual_bonus", "partner_subscription", "subscription_payment"]),
   startsAt: isoDateTime,
 });
 
