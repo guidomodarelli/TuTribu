@@ -42,6 +42,7 @@ type MembershipRow = {
   id: string; tribe_id: string; user_id: string | null; paid_until: string | null; canceled_at: string | null;
   revoked_at: string | null; last_event_at: string | null; grace_days: number;
 };
+type StoredMembershipRow = MembershipRow & { email: string };
 type MemberRow = {
   id: string; role: AcademyMembershipStateFacts["role"]; status: AcademyMembershipStateFacts["status"];
   status_reason: string; commercial_recovery_status: AcademyMembershipStateFacts["commercialRecoveryStatus"];
@@ -165,6 +166,24 @@ async function revokePartnerGrants(database: RequestDatabase, membership: { id: 
   `);
 }
 
+/**
+ * Picks the email used to resolve the subscriber's account: an ignored notice, or one older than the
+ * last applied notice, keeps the stored email so a delayed delivery cannot redirect an unclaimed membership.
+ * @param stored - Subscriber as stored before this notice.
+ * @param command - Notice being recorded.
+ * @param effect - Decision taken for the notice.
+ * @returns The email to persist and resolve.
+ */
+function resolveMembershipEmail(
+  stored: StoredMembershipRow,
+  command: Pick<RecordPartnerMembershipEventCommand, "email" | "occurredAt">,
+  effect: ReturnType<typeof decidePartnerMembershipChange>["effect"]
+): string {
+  const lastEventAt = toDate(stored.last_event_at);
+  const isNewest = lastEventAt === null || command.occurredAt.getTime() >= lastEventAt.getTime();
+  return effect !== "stale" && isNewest ? command.email : stored.email;
+}
+
 /** Store of partner notices on the privileged owner connection (machine-to-machine, no session). */
 export class PostgresPartnerMembershipRepository implements PartnerMembershipRepository {
   /** @param runInTransaction - Guarded transaction runner of the owner connection. */
@@ -192,8 +211,8 @@ export class PostgresPartnerMembershipRepository implements PartnerMembershipRep
           values (${partner.id}, ${partner.tribe_id}, ${command.externalId}, ${command.email}, ${command.occurredAt})
           on conflict (partner_id, external_id) do nothing
         `);
-        const stored = (await database.execute<MembershipRow>(sql`
-          select membership.id, membership.tribe_id, membership.user_id, membership.paid_until::text, membership.canceled_at::text,
+        const stored = (await database.execute<StoredMembershipRow>(sql`
+          select membership.id, membership.tribe_id, membership.user_id, membership.email, membership.paid_until::text, membership.canceled_at::text,
             membership.revoked_at::text, membership.last_event_at::text, ${partner.grace_days}::int as grace_days
           from public.partner_memberships membership where membership.partner_id=${partner.id} and membership.external_id=${command.externalId}
           for update
@@ -204,11 +223,12 @@ export class PostgresPartnerMembershipRepository implements PartnerMembershipRep
           paidUntil: toDate(stored.paid_until), canceledAt: toDate(stored.canceled_at),
           revokedAt: toDate(stored.revoked_at), lastEventAt: toDate(stored.last_event_at),
         }, { type: command.type, occurredAt: command.occurredAt, paidUntil: command.paidUntil });
-        const userId = stored.user_id ?? await findVerifiedUserByEmail(database, command.email);
+        const email = resolveMembershipEmail(stored, command, decision.effect);
+        const userId = stored.user_id ?? (decision.effect === "stale" ? null : await findVerifiedUserByEmail(database, email));
         const next = decision.next;
 
         await database.execute(sql`
-          update public.partner_memberships set email=${command.email}, user_id=${userId}, paid_until=${next.paidUntil},
+          update public.partner_memberships set email=${email}, user_id=${userId}, paid_until=${next.paidUntil},
             canceled_at=${next.canceledAt}, revoked_at=${next.revokedAt}, last_event_at=${next.lastEventAt ?? command.occurredAt}, updated_at=now()
           where id=${stored.id}
         `);
@@ -245,7 +265,7 @@ export class PostgresPartnerMembershipRepository implements PartnerMembershipRep
           from public.partner_memberships membership
           join public.membership_partners partner on partner.id=membership.partner_id
           join public."user" account on account.id=${userId} and account."emailVerified" and lower(account.email)=membership.email
-          where membership.user_id is null
+          where membership.user_id is null and partner.enabled
           order by membership.id
           for update of membership skip locked
         `)).rows;

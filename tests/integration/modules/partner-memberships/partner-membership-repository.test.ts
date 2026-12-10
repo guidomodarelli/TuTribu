@@ -159,6 +159,35 @@ describe.skipIf(!validationDatabaseUrl)("partner membership notices", () => {
     expect((await readGrants()).every((grant) => grant.revoked_at !== null)).toBe(true);
   });
 
+  it("should keep the stored email of an unclaimed subscriber when an older notice arrives late", async () => {
+    const useCases = createUseCases();
+    const newEmail = `pendiente-${randomUUID()}@example.com`;
+    const renewedAt = new Date();
+    await useCases.process(notice({ type: "membership.renewed", email: newEmail, occurredAt: renewedAt }));
+
+    const late = await useCases.process(notice({ type: "membership.canceled", occurredAt: new Date(renewedAt.getTime() - DAY_MILLISECONDS) }));
+
+    expect(late).toEqual({ status: "recorded", outcome: "stale" });
+    const membership = (await pool.query("select email,user_id from public.partner_memberships where tribe_id=$1", [tribeId])).rows[0];
+    expect(membership).toEqual({ email: newEmail, user_id: null });
+    expect(await readGrants()).toHaveLength(0);
+  });
+
+  it("should not claim a pending membership of a partner disabled before the sign-in", async () => {
+    const lateUserId = `partner-late-${randomUUID()}`;
+    userIds.push(lateUserId);
+    const useCases = createUseCases();
+    await useCases.process(notice({ email: `${lateUserId}@example.com` }));
+    await pool.query("update public.membership_partners set enabled=false where slug=$1", [partnerSlug]);
+    await pool.query('insert into public."user"(id,name,email,"emailVerified","createdAt","updatedAt") values($1,$2,$3,true,now(),now())', [lateUserId, "Integrante tardío", `${lateUserId}@example.com`]);
+
+    const claimed = await useCases.claim(lateUserId);
+
+    expect(claimed).toBe(0);
+    expect(await readMember(lateUserId)).toBeUndefined();
+    expect(await readGrants(lateUserId)).toHaveLength(0);
+  });
+
   it("should not admit an account blocked for conduct", async () => {
     await pool.query("insert into public.tribe_members(tribe_id,user_id,role,status,status_reason) values($1,$2,'tribemate','active','none')", [tribeId, memberId]);
     await pool.query("update public.tribe_members set status='blocked',status_reason='conduct_blocked' where tribe_id=$1 and user_id=$2", [tribeId, memberId]);
