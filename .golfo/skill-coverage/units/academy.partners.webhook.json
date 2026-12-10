@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "id": "academy.partners.webhook",
+  "kind": "webhook",
+  "hierarchy": {
+    "module": "Academia",
+    "page": null,
+    "section": "Partners",
+    "subflow": "Procesar aviso de membresía de un partner"
+  },
+  "description": "Procesar los avisos firmados de un partner que otorgan, extienden, cancelan o revocan el acceso a la academia de su tribu, y reclamar los pendientes al iniciar sesión.",
+  "routes": [
+    "POST /api/webhooks/memberships"
+  ],
+  "entries": [
+    {
+      "path": "app/api/webhooks/memberships/route.ts",
+      "role": "server",
+      "symbol": "POST"
+    }
+  ],
+  "dependsOn": [
+    {
+      "path": "src/modules/partner-memberships/setup.ts",
+      "reason": "La ruta resuelve sus casos de uso desde la raíz de composición (boundary en config.json): se declara el módulo que usa.",
+      "role": "server",
+      "symbol": "buildPartnerMembershipsModule"
+    },
+    {
+      "path": "src/modules/partner-memberships/infrastructure/repositories/postgres-partner-membership-repository.ts",
+      "reason": "Adaptador inyectado por la raíz de composición (boundary): se declara explícito para que sus cambios invaliden la cobertura.",
+      "role": "server",
+      "symbol": "PostgresPartnerMembershipRepository"
+    },
+    {
+      "path": "src/modules/product-access/infrastructure/repositories/academy-access-sql.ts",
+      "reason": "Adaptador que usa el repositorio inyectado: se declara explícito para que sus cambios invaliden la cobertura.",
+      "role": "server",
+      "symbol": "insertAcademyGrantWithEnrollment"
+    },
+    {
+      "path": "src/modules/partner-memberships/infrastructure/auth/claim-partner-memberships-on-sign-in.ts",
+      "reason": "El reclamo de avisos pendientes corre desde el hook de sesión de Better Auth con el mismo módulo.",
+      "role": "server",
+      "symbol": "claimPartnerMembershipsOnSignIn"
+    }
+  ],
+  "origin": "curated",
+  "skills": {
+    "ui-ux-flow-patterns": {
+      "applicable": false,
+      "reason": "Sin interfaz: procesa avisos firmados de un partner en el servidor."
+    }
+  }
+}

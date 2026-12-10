@@ -24,6 +24,7 @@ const completeEnvironment = {
   CLOUDFLARE_R2_BUCKET_NAME: "synthetic-bucket",
   CLOUDFLARE_IMAGES_API_TOKEN: "synthetic-token",
   CLOUDFLARE_IMAGES_ACCOUNT_HASH: "synthetic-hash",
+  PARTNER_WEBHOOK_SECRETS: JSON.stringify({ "partner-ficticio": [`whsec_${randomBytes(32).toString("base64")}`] }),
 };
 
 describe("server environment check", () => {
@@ -53,6 +54,11 @@ describe("server environment check", () => {
   it("should report unusable messaging keyrings by error class and code, as the admission ledger would read them", async () => {
     const problems = await inspectServerEnvironment({ ...completeEnvironment, MESSAGING_KEYRINGS_JSON: "{not json" }, SERVER_ENVIRONMENT_REQUIREMENTS);
     expect(problems).toEqual([{ feature: "messaging-security", severity: "blocking", missing: [], invalid: [{ name: "MessagingCryptographyError", code: MESSAGING_CRYPTO_ERROR.invalidConfiguration }, { name: "SyntaxError" }] }]);
+  });
+
+  it("should report malformed partner webhook secrets as a degraded feature, by error class and code", async () => {
+    const problems = await inspectServerEnvironment({ ...completeEnvironment, PARTNER_WEBHOOK_SECRETS: "{no-json" }, SERVER_ENVIRONMENT_REQUIREMENTS);
+    expect(problems).toEqual([expect.objectContaining({ feature: "partner-memberships", severity: "degraded", invalid: expect.arrayContaining([expect.objectContaining({ code: "invalid_configuration" })]) })]);
   });
 
   it("should stop local development on a blocking problem after logging it, and only log a degraded one", async () => {

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Membresías por partner: webhook firmado de acceso a la academia</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;background:#f8f7f4;color:#1a1a1a;padding:48px 24px 80px;max-width:860px;margin:0 auto;}
+.doc-header{border-bottom:2px solid #1a1a1a;padding-bottom:20px;margin-bottom:40px;}
+.doc-label{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:#888;margin-bottom:8px;}
+.doc-title{font-size:28px;font-weight:600;line-height:1.2;margin-bottom:6px;}
+.doc-sub{font-size:14px;color:#555;line-height:1.5;}
+.doc-meta{display:flex;gap:24px;margin-top:16px;font-family:'DM Mono',monospace;font-size:11px;color:#888;flex-wrap:wrap;}
+.part-header{padding:32px 0 0;border-top:2px solid #1a1a1a;margin:56px 0 24px;}
+.part-header-label{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:#888;margin-bottom:8px;}
+.part-header-title{font-size:22px;font-weight:600;line-height:1.2;color:#1a1a1a;}
+.section{margin-bottom:40px;}
+.section-num{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#888;margin-bottom:6px;}
+.section-title{font-size:20px;font-weight:600;margin-bottom:16px;padding-bottom:8px;border-bottom:1px solid #e0ddd6;}
+p{font-size:14px;line-height:1.7;color:#333;margin-bottom:12px;}
+ul,ol{padding-left:22px;margin-bottom:12px;}
+li{font-size:14px;line-height:1.7;color:#333;margin-bottom:6px;}
+strong{font-weight:600;color:#1a1a1a;}
+a{color:#1a4f7a;text-decoration-thickness:1px;text-underline-offset:2px;}
+.callout{border-radius:8px;padding:14px 18px;margin:16px 0;font-size:13px;line-height:1.6;border-left:3px solid;}
+.c-info{background:#eaf3fb;border-color:#5a9fd4;color:#1a4f7a;}
+.c-warn{background:#fdf5e0;border-color:#d4a44c;color:#7a5510;}
+.c-ok{background:#e8f7f2;border-color:#4aaa8c;color:#1a6b52;}
+.c-red{background:#fef8f6;border-color:#e8917a;color:#9e3d25;}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;}
+th{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:#888;text-align:left;padding:8px 12px;border-bottom:1px solid #e0ddd6;background:#f0ede6;}
+td{padding:10px 12px;border-bottom:1px solid #e0ddd6;vertical-align:top;line-height:1.5;color:#333;}
+tr:last-child td{border-bottom:none;}
+code{font-family:'DM Mono',monospace;background:#f0ede6;padding:1px 5px;border-radius:3px;font-size:12px;}
+.code-block{background:#1a1a2e;border-radius:8px;padding:20px 24px;margin:16px 0;overflow-x:auto;}
+.code-block pre{font-family:'DM Mono',monospace;font-size:12px;line-height:1.7;color:#e2e8f0;white-space:pre;}
+.badge{display:inline-block;font-family:'DM Mono',monospace;font-size:10px;font-weight:500;padding:2px 8px;border-radius:4px;letter-spacing:0.05em;}
+.b-green{background:#e8f7f2;color:#1a6b52;border:1px solid #4aaa8c;}
+.b-amber{background:#fdf5e0;color:#7a5510;border:1px solid #d4a44c;}
+.b-red{background:#fef8f6;color:#9e3d25;border:1px solid #e8917a;}
+.b-gray{background:#f0ede6;color:#666;border:1px solid #ccc;}
+.divider{height:1px;background:#e0ddd6;margin:28px 0;}
+.table-wrap{width:100%;overflow-x:auto;}
+</style>
+</head>
+<body>
+<p class="callout c-info">Complementa <a href="academy-access.htm">Academia: acceso pago o bonificado</a> (concesiones y cobertura) y <a href="rls-simple.htm">RLS simple</a>.</p>
+
+<div class="doc-header">
+  <div class="doc-label">ARCHITECTURE</div>
+  <div class="doc-title">Membresías por partner</div>
+  <div class="doc-sub">Un servicio externo con suscripciones propias avisa, con un webhook firmado, hasta cuándo pagó una persona. TuTribu guarda el aviso y deriva de él el acceso a la academia de una tribu.</div>
+  <div class="doc-meta"><span>Scope: Access · Integraciones</span><span>Status: Implementado (sin pantalla de alta de partners)</span><span>Módulos: partner-memberships · product-access · tribes · auth</span></div>
+</div>
+
+<div class="section">
+  <div class="section-num">01</div>
+  <div class="section-title">Decisión</div>
+<p>El webhook es <strong>genérico</strong>: cualquier partner (por ejemplo un SaaS que incluye la academia de una tribu en su plan y la cobra con su propio proveedor) usa el mismo contrato. Cada partner está atado a una sola tribu en <code>membership_partners</code>. Un aviso aplicado escribe una concesión de academia con origen <code>partner_subscription</code>; el acceso se sigue decidiendo con la regla existente (membresía legible más una concesión vigente), así que no hay un job diario que marque vencidos: el vencimiento se evalúa al entrar.</p>
+<ul>
+  <li><strong>Período pagado:</strong> <code>access_until</code> del aviso, o un mes calendario después de <code>occurred_at</code> si no viene. Solo avanza: un aviso viejo o más corto nunca lo acorta.</li>
+  <li><strong>Gracia:</strong> <code>grace_days</code> por partner, 10 por defecto, igual que la ventana de reintentos de Mercado Pago ante una cuota rechazada. La concesión termina en <code>paid_until + grace_days</code>.</li>
+  <li><strong>Ingreso:</strong> si la persona no es integrante, entra como <code>tribemate</code> básico (<code>joined_via = 'partner_subscription'</code>); si fue removida o bloqueada por un motivo comercial se recupera; si está bloqueada por conducta no entra. La tribu debe estar en modo academia.</li>
+  <li><strong>Email sin cuenta:</strong> el aviso queda pendiente y se reclama al iniciar sesión con una cuenta de email verificado igual.</li>
+</ul>
+</div>
+
+<div class="section">
+  <div class="section-num">02</div>
+  <div class="section-title">Contrato HTTP</div>
+<p><code>POST /api/webhooks/memberships</code> con la firma de <a href="https://www.standardwebhooks.com/">Standard Webhooks</a> (v1 simétrica):</p>
+<table>
+  <tr><th>Header</th><th>Uso</th></tr>
+  <tr><td><code>X-TuTribu-Partner</code></td><td>Slug del partner; solo elige con qué secretos verificar.</td></tr>
+  <tr><td><code>webhook-id</code></td><td>Id único del envío; la idempotencia es por <code>(partner, webhook-id)</code>.</td></tr>
+  <tr><td><code>webhook-timestamp</code></td><td>Segundos Unix; se rechaza fuera de ±5 minutos.</td></tr>
+  <tr><td><code>webhook-signature</code></td><td><code>v1,&lt;base64 HMAC-SHA256(secreto, id.timestamp.body)&gt;</code>; puede traer varias separadas por espacio.</td></tr>
+</table>
+<div class="code-block"><pre>{
+  "type": "membership.activated | membership.renewed | membership.canceled | membership.revoked",
+  "occurred_at": "2026-12-10T12:00:00Z",
+  "user": { "external_id": "cus_123", "email": "ana@example.com", "name": "Ana" },
+  "membership": { "plan": "pro", "access_until": "2027-01-10T12:00:00Z" }
+}</pre></div>
+<table>
+  <tr><th>Evento</th><th>Efecto</th></tr>
+  <tr><td><code>membership.activated</code> / <code>membership.renewed</code></td><td>Extiende el período pagado y escribe una concesión nueva. Reabre una revocación solo si ocurrió después de ella.</td></tr>
+  <tr><td><code>membership.canceled</code></td><td>Marca la baja y conserva el acceso hasta lo pagado (o hasta su <code>access_until</code>, si es posterior).</td></tr>
+  <tr><td><code>membership.revoked</code></td><td>Revoca ya todas las concesiones del suscriptor, sin gracia (reembolso, fraude).</td></tr>
+</table>
+<p>Un <code>canceled</code> o <code>revoked</code> anterior al último aviso aplicado queda como <code>stale</code> y no cambia nada. Respuestas: 200 (también duplicados, con <code>duplicate: true</code>), 400 contrato inválido, 401 firma inválida o vencida o partner sin secreto, 403 partner no habilitado, 413 cuerpo de más de 64 KiB y 503 error interno, que el partner debe reintentar con backoff.</p>
+</div>
+
+<div class="section">
+  <div class="section-num">03</div>
+  <div class="section-title">Secretos</div>
+<p>TuTribu necesita el secreto en claro para recalcular el HMAC, así que guardar solo un hash no alcanza. Los secretos viven en la variable de entorno <code>PARTNER_WEBHOOK_SECRETS</code>, JSON <code>{"&lt;slug&gt;": ["whsec_..."]}</code>; dos secretos por partner permiten rotar sin cortar. <code>SERVER_ENVIRONMENT_REQUIREMENTS</code> la declara como <code>degraded</code> y valida su formato al iniciar; sin la variable, el webhook responde 401. Cada secreto se entrega al partner por un enlace privado que se autodestruye; nunca va al repositorio ni a la base.</p>
+</div>
+
+<div class="section">
+  <div class="section-num">04</div>
+  <div class="section-title">Datos</div>
+<table>
+  <tr><th>Tabla</th><th>Contenido</th></tr>
+  <tr><td><code>membership_partners</code></td><td>Slug, nombre, tribu, <code>grace_days</code> y si está habilitado. El alta es hoy un <code>INSERT</code> operativo.</td></tr>
+  <tr><td><code>partner_memberships</code></td><td>Suscriptor <code>(partner, external_id)</code>: email normalizado, cuenta vinculada (nula mientras está pendiente), <code>paid_until</code>, baja, revocación y último aviso.</td></tr>
+  <tr><td><code>partner_membership_events</code></td><td>Un registro por envío con tipo, fechas y resultado (<code>applied</code>, <code>revoked</code>, <code>pending_account</code>, <code>stale</code>, <code>expired</code>, <code>blocked</code>, <code>tribe_unavailable</code>). No guarda el email.</td></tr>
+  <tr><td><code>partner_membership_effects</code></td><td>Tercera fuente prospectiva de membresía, junto con admisión y pago: se consume una sola vez en el mismo commit que el alta.</td></tr>
+</table>
+<p>Cada aviso aplicado escribe su propia concesión con clave <code>partner:&lt;membresía&gt;:event:&lt;evento&gt;</code>, y cada reclamo al iniciar sesión, <code>partner:&lt;membresía&gt;:claim:&lt;paid_until&gt;</code>. La cobertura es la unión de concesiones, así que un aviso tardío no puede acortarla, y la revocación apaga todas las del suscriptor por prefijo.</p>
+<p>Las cuatro tablas tienen RLS forzado con política solo para el dueño: el webhook y el reclamo escriben por la conexión de mantenimiento, sin identidad de request; la autoridad es la firma o el hook de Better Auth, nunca un valor del cliente.</p>
+</div>
+
+<div class="section">
+  <div class="section-num">05</div>
+  <div class="section-title">Control de admisión</div>
+<p>En una tribu con control de admisión, <code>guard_academy_membership_source</code> exige que toda membresía nueva o recuperada consuma una fuente prospectiva. La migración <code>20261210200000_create_partner_memberships.sql</code> redefine el trigger (copiando la versión de <code>20261019120000</code>) y agrega solo la rama del partner: el efecto debe coincidir con tribu, cuenta, instancia y estado, y <code>partner_membership_is_current</code> debe confirmar que el suscriptor sigue cubierto. Como las otras fuentes, el efecto no se puede reasignar, se consume una sola vez, se revoca si la membresía se quita o se borra, y una membresía ya legible no consume otra fuente.</p>
+</div>
+
+<div class="section">
+  <div class="section-num">06</div>
+  <div class="section-title">Composición</div>
+<ul>
+  <li><code>app/api/webhooks/memberships/route.ts</code> compone <code>createPartnerMembershipWebhookRouteHandler</code>: verifica la firma sobre el cuerpo crudo antes de parsearlo, valida con Zod y llama a <code>processPartnerMembershipEvent</code>.</li>
+  <li><code>createPartnerMembershipModules</code> en <code>src/modules/setup.ts</code> inyecta <code>PostgresPartnerMembershipRepository</code> sobre la conexión de mantenimiento.</li>
+  <li><code>databaseHooks.session.create.after</code> de Better Auth llama a <code>claimPartnerMembershipsOnSignIn</code>; un error se registra y nunca bloquea el inicio de sesión.</li>
+  <li>La decisión de cada aviso es pura (<code>decidePartnerMembershipChange</code>); el repositorio la aplica en una transacción con la fila del suscriptor bloqueada.</li>
+</ul>
+</div>
+
+<div class="section">
+  <div class="section-num">07</div>
+  <div class="section-title">Evidencia de validación</div>
+<p>La migración se aplicó sobre una rama efímera de Neon con el esquema real y se ejercitó el repositorio real: alta con concesión y enrolamiento, duplicado, tribu con control de admisión (efecto consumido por el trigger), aviso pendiente reclamado al iniciar sesión, revocación con activación vieja ignorada, bloqueo por conducta, tribu fuera de modo academia y rechazo de un efecto de suscripción vencida. También pasaron los tests de integración existentes que usan el trigger redefinido. La rama se eliminó al terminar. La firma, la configuración, la ruta y la decisión pura tienen tests unitarios.</p>
+</div>
+
+<div class="section">
+  <div class="section-num">08</div>
+  <div class="section-title">Pendiente</div>
+<ul>
+  <li>Pantalla o comando para dar de alta partners y rotar secretos; hoy es un <code>INSERT</code> más la variable de entorno.</li>
+  <li>Reporte de facturación por partner (personas con período pagado en el mes); la gracia no se factura.</li>
+</ul>
+</div>
+</body>
+</html>

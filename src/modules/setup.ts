@@ -1,4 +1,6 @@
 import { buildAuthModule } from "./auth/setup";
+import { buildPartnerMembershipsModule } from "./partner-memberships/setup";
+import { PostgresPartnerMembershipRepository } from "./partner-memberships/infrastructure/repositories/postgres-partner-membership-repository";
 import { BetterAuthSessionRepository } from "./auth/infrastructure/repositories/better-auth-session-repository";
 import {createRequestAuthenticatedAccountProvider} from "./auth/infrastructure/composition/authenticated-account-provider";
 import { readMessagingRecoveryLock, readMessagingHostingSecurityConfig,readMessagingHostingSecurityFacts, readMessagingHostingPlatformRequirement } from "./messaging/infrastructure/config/messaging-hosting-security";
@@ -608,6 +610,25 @@ export async function createCalendarFeedModules() {
           databaseClient.withRequestContext({ email: null, userId }, callback)
       ),
       tribeEventCalendarFeedTokenCodec: calendarFeedTokenCodec,
+    }),
+  };
+}
+
+/**
+ * Builds the partner memberships module for the signed partner webhook and the sign-in claim. Both run without a
+ * session (machine-to-machine, or before the session cookie exists) and write owner-only tables, so they use the
+ * maintenance connection with an empty request identity; the webhook signature or the Better Auth hook is the
+ * authority, never a client value.
+ *
+ * @returns The partner memberships module.
+ */
+export async function createPartnerMembershipModules() {
+  const databaseClient = await createServerDatabaseClient(DATABASE_CONNECTION_USAGE.maintenance);
+  return {
+    partnerMemberships: buildPartnerMembershipsModule({
+      partnerMembershipRepository: new PostgresPartnerMembershipRepository(
+        (callback) => databaseClient.withRequestContext({ email: null, userId: null }, callback)
+      ),
     }),
   };
 }
