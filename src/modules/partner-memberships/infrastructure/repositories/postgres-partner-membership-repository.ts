@@ -259,6 +259,8 @@ export class PostgresPartnerMembershipRepository implements PartnerMembershipRep
   async claimPendingForUser(userId: string): Promise<number> {
     try {
       return await this.runInTransaction(async (database) => {
+        // Tribe order first: every claim takes the tribe locks of applyPartnerAccess in the same order, so two
+        // accounts claiming memberships in the same tribes cannot deadlock.
         const pending = (await database.execute<MembershipRow & { now: string }>(sql`
           select membership.id, membership.tribe_id, membership.user_id, membership.paid_until::text, membership.canceled_at::text,
             membership.revoked_at::text, membership.last_event_at::text, partner.grace_days, now()::text as now
@@ -266,7 +268,7 @@ export class PostgresPartnerMembershipRepository implements PartnerMembershipRep
           join public.membership_partners partner on partner.id=membership.partner_id
           join public."user" account on account.id=${userId} and account."emailVerified" and lower(account.email)=membership.email
           where membership.user_id is null and partner.enabled
-          order by membership.id
+          order by membership.tribe_id, membership.id
           for update of membership skip locked
         `)).rows;
         for (const membership of pending) {
