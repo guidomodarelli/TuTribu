@@ -4,6 +4,8 @@ Todos los cambios relevantes de TuTribu se documentan en este archivo con el for
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-10
+
 ### Added
 
 - Un servicio externo asociado a una tribu (por ejemplo, una app que incluye la academia en su plan) puede avisarle a TuTribu, con un webhook firmado, que una persona pagó hasta una fecha. Esa persona entra a la tribu como integrante y accede a la academia hasta esa fecha más 10 días de gracia; si todavía no tiene cuenta, el acceso la espera hasta que inicie sesión con el mismo email.
