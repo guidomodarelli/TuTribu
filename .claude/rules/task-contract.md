@@ -1,0 +1,1 @@
+../../.agents/rules/task-contract.md

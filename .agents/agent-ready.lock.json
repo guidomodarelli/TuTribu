@@ -1,0 +1,259 @@
+{
+  "assets": {
+    ".agents/agents/ui-critic.md": {
+      "profile": "ui-critique",
+      "sha256": "aa0307e7276d467b10554a4936c9f4159b90240de9137a844ed6f4aead34d72e",
+      "source": "assets/profiles/ui-critique/agents/ui-critic.md#antigravity",
+      "state": "applied"
+    },
+    ".agents/hooks/agent-ready-skill-source.sh": {
+      "profile": "common",
+      "sha256": "42ef4ea7ce7b6194a16d94a2b1fc9adb37f032447f087fbfe1ed936dc43a7e60",
+      "source": "assets/common/hooks/agent-ready-skill-source.sh",
+      "state": "applied"
+    },
+    ".agents/hooks/check-conflicts.sh": {
+      "profile": "common",
+      "sha256": "efc9e2e696e26eb908bfea79907990a55ec5bd4474b23b75ad92128d892ed6bc",
+      "source": "assets/common/hooks/check-conflicts.sh",
+      "state": "applied"
+    },
+    ".agents/hooks/check-harness-consistency.sh": {
+      "profile": "common",
+      "sha256": "08515b6a70c4e1092aeae8cd77570f22e46e034fb475036dd0471d74a97efab3",
+      "source": "assets/common/hooks/check-harness-consistency.sh",
+      "state": "applied"
+    },
+    ".agents/hooks/harness-review.py": {
+      "profile": "common",
+      "sha256": "bc088c769637880348ac858972a96873365e637363e9b409c77c4331ef37286d",
+      "source": "assets/common/hooks/harness-review.py",
+      "state": "applied"
+    },
+    ".agents/hooks/learning-hook.sh": {
+      "profile": "common",
+      "sha256": "cc299719a0e0edda6c8d94b9a9c1ed259b95c3e5433f45948c410930d68b9bb3",
+      "source": "assets/common/hooks/learning-hook.sh",
+      "state": "applied"
+    },
+    ".agents/hooks/relink-hard-link-views.sh": {
+      "profile": "common",
+      "sha256": "5b2538ba577f397330f1399adcf95dcdd83ef97ace7c96c357bde9d02fcdf6ca",
+      "source": "assets/common/hooks/relink-hard-link-views.sh",
+      "state": "applied"
+    },
+    ".agents/hooks/review-cache.py": {
+      "profile": "common",
+      "sha256": "b5dd441fee5d073e216a15a370efbf01641749027c622294c40d5f967865b17b",
+      "source": "assets/common/hooks/review-cache.py",
+      "state": "applied"
+    },
+    ".agents/hooks/rule-format.py": {
+      "profile": "common",
+      "sha256": "76227ec8a1764f4719fe103d05ed86ad4fda68cc01a02dd33d42648f15954306",
+      "source": "assets/common/hooks/rule-format.py",
+      "state": "applied"
+    },
+    ".agents/hooks/sync-marketplace.sh": {
+      "profile": "common",
+      "sha256": "b6a3a3508ef7d2916b5a127382c6fa946df7ba9d5378dff9ffee9cef6afe5fdc",
+      "source": "assets/common/hooks/sync-marketplace.sh",
+      "state": "applied"
+    },
+    ".agents/rules/browser-before-user-questions.md": {
+      "profile": "common",
+      "rules": {
+        "browser-before-user-questions/ask-concrete-blocker-remains": "sha256:14f0ad65fafac9068ac9c1393ca524df4b090007c649b67b329d65f68f9d8513",
+        "browser-before-user-questions/browser-access-grant-additional": "sha256:39d6aa6b6be66d330e910205ca555aa8aa2bc231c0fbaa388a13678e14143a2b",
+        "browser-before-user-questions/continue-autonomously-recoverable-facts": "sha256:32bf2f768ce84eb476013dadbe102329f828b2059a3029879d2b4a2af910626e",
+        "browser-before-user-questions/discover-capabilities-exposed-current": "sha256:e07b072f27f49b6a86840f4fcf74accecedbcd75681ef4439bfd39de2bd1ce28",
+        "browser-before-user-questions/requesting-url-screenshot-copied": "sha256:a8e937d2e14da804a9675b6b04f2b2734eee5f19453a3abba1ccb64bb4770805"
+      },
+      "sha256": "9b2339ea63a447560d31e35a189fb8e5b566af0285bad6a0181f52343c986ac6",
+      "source": "assets/common/rules/browser-before-user-questions.md",
+      "state": "applied"
+    },
+    ".agents/rules/findings-become-checks.md": {
+      "profile": "common",
+      "rules": {
+        "findings-become-checks/ambiguity-becomes-written-decision": "sha256:f85e1a1ab6bb9dea0ed5da848ca3892994f8d41edc2ca8c1c451faff4305d37e",
+        "findings-become-checks/check-message-actionable": "sha256:6628bd546b024f0e72b3937dfc8cb96c7bdb7974fc838a1f64a57143337ec363",
+        "findings-become-checks/every-finding-gets-check": "sha256:5e2b82ddbd42baaa279f43acbb44f2e0aae974166185fd3ce1ebfe823e40509c",
+        "findings-become-checks/not-checkable-says-why": "sha256:93be82ba02d6ebb6167c753ac26806425fc808e00254e65c06e39c2dc4d125cf",
+        "findings-become-checks/prefer-empirical-check": "sha256:48b3e11a6b8cd51ee19789c7aebfe56a9590658636d10cf3ee3d1e72123374b2",
+        "findings-become-checks/prove-check-fails": "sha256:4a9e58d5a6f4ad5ad475b08bb4e3d3856c07372e0cd0741769ac65bfd7c211d2",
+        "findings-become-checks/report-names-check": "sha256:cc3d91461218db9c1ba53b6f56d9655ba334e64c3048fe1121a31784053fe867"
+      },
+      "sha256": "71b2366ecc447026a9df3b5cd13194af5f0bcad720e92deae1edcc0b648a1f1c",
+      "source": "assets/common/rules/findings-become-checks.md",
+      "state": "applied"
+    },
+    ".agents/rules/language-consistency.md": {
+      "profile": "common",
+      "rules": {
+        "language-consistency/creating-new-file-language": "sha256:7251c92242466170bc03b41b368d6ce8c30e935a4ce0f0747b6a5cc0d89dc9a4",
+        "language-consistency/editing-existing-file-write": "sha256:38d3806b3566e88048f399c01509d1214b1f296e99003eb8df197d0b481aaf1d",
+        "language-consistency/files-hold-several-languages": "sha256:cb1b6a0e9674c336a14dae4460c59a7e69ad62c79e94e73c1fee0e4498e1d02b",
+        "language-consistency/keep-identifiers-paths-commands": "sha256:1910eeb261676a73f3f5c1ea719661b0bd6a0804829e5efb5821630a29b9aac3",
+        "language-consistency/project-rule-sets-explicit": "sha256:c29a6df7681c5f528e33dad3c7d60713089b6e7a098908f1c8f76a01769ece64",
+        "language-consistency/translate-existing-content-unless": "sha256:e895b883139680c7d4544a4d3e4916cb93e7a05049d5a6e289dab5dd0080f5d4"
+      },
+      "sha256": "ef6089238121ea61a48997b257ed237ebb7d07cb7da4fa20a2af52081f940415",
+      "source": "assets/common/rules/language-consistency.md",
+      "state": "applied"
+    },
+    ".agents/rules/speculative-complexity-approval.md": {
+      "profile": "common",
+      "rules": {
+        "speculative-complexity-approval/ask-whether-add-until": "sha256:c56d74f9af7d00906d62564bb6b3844d162178d00ca5344573d7af21b843a6d0",
+        "speculative-complexity-approval/avoid-generic-abstractions-single": "sha256:655d32a9549fbaa85061f12bca240cb1e09dadf57e2336e9d5bd52cd31a1373f",
+        "speculative-complexity-approval/describe-concrete-failure-mode": "sha256:945db6e58ef09ae61823259ed19f1e084b5de78ba2d87383de2020aaf3d5f2e0",
+        "speculative-complexity-approval/estimate-probability-evidence-have": "sha256:83d9361fa93abc086ff13f35f1c93bc4e0ff94cb4faf940b0cd5ae2f7784140d",
+        "speculative-complexity-approval/rule-cover-failures-confirmed": "sha256:1bb99168351c76d7b72c14182433adfcec883803a0fa9cd7eaeaa8259f639bbc",
+        "speculative-complexity-approval/state-complexity-cost-added": "sha256:6a4a845ae17a19c330f0de808b329bba0c6b1ba4a06d482b9dbdade503e1530e"
+      },
+      "sha256": "f0c088897f671acc93c7a1bbd1df82f7e93e1b63ddcfa4019cfd4ece84b3a4e6",
+      "source": "assets/common/rules/speculative-complexity-approval.md",
+      "state": "applied"
+    },
+    ".agents/rules/task-contract.md": {
+      "profile": "common",
+      "rules": {
+        "task-contract/announce-scope-change": "sha256:19467903257268d7d0f2cdba99d612f98f3b42ab81adaa66a16077246b45199b",
+        "task-contract/concrete-rejection": "sha256:29d0541c9596117771850a8c72a25866a3e1a4c40527f3e191ca77fc7de34a6e",
+        "task-contract/evaluate-by-dimensions": "sha256:90c5a3e977a16cbf8f3d3c78fac3bd014ef24adbedda69f9c093a34e3a815f20",
+        "task-contract/grade-each-verification": "sha256:0238331a6c0d49b6276884c15fe93b0480ab4d4a597c30cf7aa12f2feae98286",
+        "task-contract/hand-off-state": "sha256:55155bb5a853fe465a351fd97795a32e4e959d1a5ea0c8a3970acf73e09557df",
+        "task-contract/state-contract-before-work": "sha256:aa40f87dee809067f2729f8fd757096fc743f326ee0b8137e9823c7ca0d1b6d0"
+      },
+      "sha256": "231f731222568ed21b5f7a480762c6cd06cfb3df7ad0b0060b363f93473a10e9",
+      "source": "assets/common/rules/task-contract.md",
+      "state": "applied"
+    },
+    ".agents/rules/ui-critique.md": {
+      "profile": "ui-critique",
+      "rules": {
+        "ui-critique/review-before-delivery": "sha256:5743323fa6dc37c05f12b68217919649550acbe28caa3e645f7d63aada5bfa3d"
+      },
+      "sha256": "83c08e4211d73db02d1f7b5d564b980bb94a9c0801caf6619227a2a5cfffa784",
+      "source": "assets/profiles/ui-critique/rules/ui-critique.md",
+      "state": "applied"
+    },
+    ".agents/rules/user-actions-first.md": {
+      "profile": "common",
+      "rules": {
+        "user-actions-first/ask-cannot-yourself-browser": "sha256:3b408ceda2005a8c0fdbc88b62d9f77f48edec3501009c6e8d63a04083ab060f",
+        "user-actions-first/make-item-self-contained": "sha256:c9dba5bdcdb779e50e703e992fa08717ed67ae7fb74af40f7ea0fac401c4f9ff",
+        "user-actions-first/need-nothing-user-say": "sha256:30d550c3a3bff7f48e31835350365a089e05031a1df78112a65950e4168711c9",
+        "user-actions-first/order-items-much-block": "sha256:1f01fe4634249d27e355540db30eb2356d1e4498a2fca20934ec17a7b67694bd",
+        "user-actions-first/put-list-very-top": "sha256:eb67f422eeed9f9eccb3e5a7225dcb95b56ed20b0ce2aeb869fdc47a40812428"
+      },
+      "sha256": "41e8b1b8838030b6f177117ed3238c585eff7d5e6546cd27a2be8479a21be3c5",
+      "source": "assets/common/rules/user-actions-first.md",
+      "state": "applied"
+    },
+    ".agents/rules/verify-changes.md": {
+      "profile": "common",
+      "rules": {
+        "verify-changes/choose-tests-files-changed": "sha256:7696d449651d8286be3adf480b11083e12689a42f7b735c9196211900ebb5107",
+        "verify-changes/finishing-report-anything-could": "sha256:c20395493a8dff860ac2273b1a89e3a821ad73357c637ccf40eba8b244a91a3d",
+        "verify-changes/meaningful-change-check-achieved": "sha256:e2b7837b5b31be7cb4860d0c00fb1e6c8a8ee3311b15d87b5c47802f3580ba37",
+        "verify-changes/verification-reveals-problem-fix": "sha256:fcd6a2dedd1deb23f3b55bfbbffd54b6774fae314674a28f18c3aa26c7f1d628",
+        "verify-changes/visual-tasks-layout-styles": "sha256:135d6e77743689256d7ad4f4957de3d5eea9001f44f297a876c58c04008b29f6"
+      },
+      "sha256": "af96f320e5c35137b1dc6cf0b4ffb72e023c3cf2f8b0efdce9db28eb5fde9ed6",
+      "source": "assets/common/rules/verify-changes.md",
+      "state": "applied"
+    },
+    ".agents/skills/agent-browser/SKILL.md": {
+      "profile": "common",
+      "sha256": "2abb94d302ca26a81881485a807e3ee334caee87eb5af5c20938f93157d1dc13",
+      "source": "assets/common/skills/agent-browser/SKILL.md",
+      "state": "applied"
+    },
+    ".agents/skills/agent-browser/evals/eval-config.json": {
+      "profile": "common",
+      "sha256": "76beeba9293b4cc9a1e2a3aaf48f34a068f3c19564ba19c3aee5c4d740f10e5d",
+      "source": "assets/common/skills/agent-browser/evals/eval-config.json",
+      "state": "applied"
+    },
+    ".claude/agents/ui-critic.md": {
+      "profile": "ui-critique",
+      "sha256": "9dcd7a0b508f11eeed76ab97b3d1acb06a98eb58a3ea8e3e00b10a9c06a367ed",
+      "source": "assets/profiles/ui-critique/agents/ui-critic.md#claude",
+      "state": "applied"
+    },
+    ".codex/agents/ui-critic.toml": {
+      "profile": "ui-critique",
+      "sha256": "f89128441ed4448c6bb1f8cd89b27c09e688ff7cdb8b6b6dabd835d356cc430c",
+      "source": "assets/profiles/ui-critique/agents/ui-critic.md",
+      "state": "applied"
+    }
+  },
+  "blocks": {
+    ".gitignore": {
+      "common": {
+        "profile": "common",
+        "sha256": "3fbe963e024ea9e8e602bf0e32d12659eeb5be4510bb7816c0567b10cd0521b3",
+        "source": "assets/common/blocks/.gitignore",
+        "state": "applied"
+      }
+    }
+  },
+  "generator": {
+    "name": "agent-ready-setup",
+    "stateSchemaVersion": 1,
+    "version": "0.166.1"
+  },
+  "merged": {
+    ".claude/settings.json": {
+      "kind": "merged-json",
+      "template": "assets/common/settings.json",
+      "templateSha256": "d0e736eb83f9ae123d3b628a87533961570296119f2603411a28a6af6c6ba4f8"
+    },
+    ".codex/hooks.json": {
+      "kind": "merged-json",
+      "template": "assets/codex/hooks.json",
+      "templateSha256": "d70bd72f104c4e583be19eda1a35e927babd4fa724a8385ee8228b126f1edb25"
+    },
+    "AGENTS.md": {
+      "inputsSha256": "59e2430b1aac753792ed20a59a60756f57711cd8bf82b991cf3ce3ae2ee46eeb",
+      "kind": "managed-block",
+      "template": "assets/common/agents-template.md",
+      "templateSha256": "6c57665a87316ba84ca201f592d5edef479eab5e94ec4bdc6c3391e803309104"
+    }
+  },
+  "primaryStack": null,
+  "profileOrder": [
+    "ui-critique"
+  ],
+  "profiles": {
+    "common": {
+      "digest": "93400be620db0548c9706785dcb322aaeff470556ae944e5b2ae493667339f9f",
+      "kind": "base"
+    },
+    "ui-critique": {
+      "digest": "bb2298b4d4443fb5bf659e1a4e87ce86443c7940f1f03267836b105d3915ebb9",
+      "kind": "capability"
+    }
+  },
+  "providers": [
+    "claude",
+    "codex"
+  ],
+  "requires": {
+    "bash": "3.2+",
+    "git": "any",
+    "python3": "3.13+"
+  },
+  "schemaVersion": 1,
+  "source": {
+    "contentDigest": "3ded8e6ffebe668357cf5d392a39eb5d04a11c8d1b5b16fa6019b7a3dc42f19b",
+    "kind": "git",
+    "name": "golfo",
+    "origin": "https://github.com/guidomodarelli/golfo-agent-profiles",
+    "requestedRef": "31457007857ab77e3fdbd8e28e16241113bcbcda",
+    "revision": "31457007857ab77e3fdbd8e28e16241113bcbcda",
+    "version": "1.17.0"
+  }
+}
