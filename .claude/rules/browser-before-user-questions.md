@@ -1,0 +1,1 @@
+../../.agents/rules/browser-before-user-questions.md

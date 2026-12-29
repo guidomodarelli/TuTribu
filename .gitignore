@@ -54,3 +54,14 @@ yarn-error.log*
 next-env.d.ts
 .vercel/
 .env
+
+# BEGIN AGENT-READY MANAGED: common
+# Local state of agent-ready-setup on this machine, never versioned: the lock of a sync in
+# progress, the paths of the browser tools and the views Windows links without symlinks.
+.agents/.agent-ready-assets.lock/
+.agents/browser-tools.json
+.claude/.agent-ready-hard-link-views
+
+# The memory of Engram stays on the machine of the user: engram sync would write it here for Git.
+.engram/
+# END AGENT-READY MANAGED: common

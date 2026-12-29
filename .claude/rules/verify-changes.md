@@ -1,0 +1,1 @@
+../../.agents/rules/verify-changes.md

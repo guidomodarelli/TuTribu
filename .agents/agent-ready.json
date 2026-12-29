@@ -1,0 +1,6 @@
+{
+  "profiles": ["ui-critique"],
+  "ci": {"provider":"none"},
+  "memory":{"engram":false},
+  "sources":{"golfo":{"ref":"31457007857ab77e3fdbd8e28e16241113bcbcda","updates":"pinned"}}
+}

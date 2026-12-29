@@ -1,0 +1,1 @@
+../../.agents/rules/findings-become-checks.md
